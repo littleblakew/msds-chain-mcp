@@ -513,6 +513,10 @@ async def get_ppe_recommendation(chemicals: ChemicalList, lang: Lang = None,
             header += _inline_sds(doc_lut, item.get("chemical_name"), item.get("cas"))  # CI-89-inline
             lines.append(header)
             lines.extend(_form_disclosure_lines(item))  # CI-572
+            # 🔴 结论按同 CAS 另一份 SDS 的分类加严时，上一行披露说的「本回答依据的那份 SDS」
+            # 只说对了一半：补上后端点名 supplier + 修订日的那句，否则加严没有出处（同 storage）。
+            if item.get("hazard_classification_conflict_note"):
+                lines.append(f"- {item['hazard_classification_conflict_note']}")
             lines.append(f"- Signal word: **{item.get('signal_word') or 'N/A'}**")
             # CI-243: the backend now returns null when the SDS parsed no hazards at
             # all. `.get(k, 'N/A')` does NOT catch that — the key exists, its value is
@@ -653,6 +657,10 @@ async def get_emergency_response(
         # 🔴 CI-572：急救是形态差异最致命的场景（无水 HF vs 氢氟酸水溶液），
         # 这一行必须在任何处置动作**之前**出现。
         lines.extend(_form_disclosure_lines(data))
+        # 🔴 同 PPE / storage：分类借自同 CAS 另一份 SDS 时，那份是谁要紧跟在披露后面。
+        if data.get("hazard_classification_conflict_note"):
+            # 与上面的披露同为列表项，否则 Markdown 会把它并进上一条披露。
+            lines.append(f"- {data['hazard_classification_conflict_note']}\n")
         if data.get("signal_word"):
             lines.append(f"Signal word: **{data['signal_word']}**\n")
         # 🔴 CI-568：披露必须渲进**文本**。后端算出 `provenance_note` 已久，但两个面的

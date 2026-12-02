@@ -908,6 +908,10 @@ async def get_waste_disposal(chemicals: ChemicalList, suppliers: Suppliers = Non
         for item in data.get("results", []):
             lines.append(f"### {item.get('chemical_name', '?')} ({item.get('cas', 'N/A')})")
             lines.extend(_form_disclosure_lines(item))  # CI-572
+            # 🔴 结论按同 CAS 另一份 SDS 的分类加严时，上一行披露说的「本回答依据的那份 SDS」
+            # 只说对了一半：补上后端点名 supplier + 修订日的那句，否则加严没有出处（同 storage）。
+            if item.get("hazard_classification_conflict_note"):
+                lines.append(f"- {item['hazard_classification_conflict_note']}")
             # 🔴 CI-360：无依据时 `waste_classification` 是后端的兜底桶
             # （`general_chemical_waste`），把它当分类结论渲染，会和同一段里的
             # `Data source: none` 直接打架——一句说「这是普通化学废物」，一句说
