@@ -105,14 +105,20 @@ async def _direct_storage(chemicals: list[str], lang: str | None = None,
 
 
 async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
-                           region: str | None, lang: str | None = None) -> dict:
-    """POST /api/v2/sds-draft — direct, no LLM (CI-1138).
+                           region: str | None, lang: str | None = None,
+                           product: dict | None = None) -> dict:
+    """POST /api/v2/sds-draft — direct, no LLM (CI-1138; Sections 1-16 since CI-1700).
 
     Takes a list, so it sits on the multi-component budget: 30 ingredients (the
     backend cap) measured ~8s on Prod.
+    `product` holds the Section 1 / 16 fields; the backend takes them flat, beside
+    `ingredients`, and only fields that were actually given are sent.
     """
     payload: dict = {"ingredients": ingredients,
                      "lang": _normalize_catalog_lang(lang or LANG)}
+    for k, v in (product or {}).items():
+        if isinstance(v, str) and v.strip():
+            payload[k] = v.strip()
     if sections:
         payload["sections"] = sections
     if region and region.strip():

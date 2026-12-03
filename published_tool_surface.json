@@ -217,6 +217,7 @@
       "optional": [
         "intent",
         "lang",
+        "product",
         "region",
         "sections"
       ]

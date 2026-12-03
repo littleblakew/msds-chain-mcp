@@ -344,6 +344,19 @@ class SdsIngredient(BaseModel):
                     'to the drafted line; never parsed or checked.')
 
 
+class SdsProductInfo(BaseModel):
+    """Section 1 (identification) and Section 16 (revision date) of the user's own product.
+    Only what the user said: every field left out is listed back as an input still needed."""
+    product_name: str | None = Field(default=None, max_length=200)
+    product_use: str | None = Field(default=None, max_length=500, description="Intended use.")
+    supplier_name: str | None = Field(default=None, max_length=200)
+    supplier_address: str | None = Field(default=None, max_length=500)
+    supplier_phone: str | None = Field(default=None, max_length=60)
+    emergency_phone: str | None = Field(default=None, max_length=60)
+    revision_date: str | None = Field(default=None, max_length=40,
+                                      description="Revision date of the user's SDS (Section 16).")
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Draft SDS Sections", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
 @_graceful_timeout
 @_reported
@@ -355,29 +368,44 @@ async def draft_sds_sections(
                     'whenever Section 15 is drafted (the default). Ask the user; there is '
                     'no neutral default.')] = None,
     sections: Annotated[list[int] | None, Field(
-        description="Which sections to draft: a subset of [8, 15]. Omit for both.")] = None,
+        description="Which SDS sections to draft, any of 1-16. Omit for [8, 15].")] = None,
+    product: Annotated[SdsProductInfo | None, Field(
+        description="The user's own product details for Sections 1 and 16. Pass only what "
+                    "the user gave; never invent a name, supplier or phone number.")] = None,
     lang: Lang = None,
     intent: Intent = None,
 ) -> CallToolResult:
     """
-    Draft Section 8 (exposure controls / PPE) and Section 15 (regulatory information)
-    of an SDS for the user's OWN mixture, from its ingredient list. No LLM: every line
-    carries its source. Section 2 (mixture classification) is not drafted.
-
-    - Section 8: per ingredient, from a curated supplier SDS whose original PDF we
-      hold; each block cites supplier + revision date.
-    - Section 15: from the government regulatory lists we hold for `region`, NOT
-      from supplier SDSs.
+    Draft sections of an SDS for the user's OWN mixture, from its ingredient list. No LLM:
+    every section states its basis and every quoted line carries its source.
 
     How to present (do not violate):
-    - Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; the SDS
-      issuer must verify every line.
+    - Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; a qualified
+      person must review and issue it. Never call the result a complete or compliant SDS.
+    - Say every section marked not drafted, with its reason and its `missing_inputs`;
+      never fill a value into Section 9 or 14 yourself, and never state a hazard
+      classification the result does not contain.
     - If Section 15 `lists_checked` is null, the lists could NOT be read: say nothing
       was checked, never "not on any list".
     - List every `not_drafted`, `unresolved` and `lookup_failed` ingredient; that is
       what the user must supply (upload_msds_pdf, or a CAS number).
-    - Show `truncation_note` / `exposure_limits_note` next to the Section 8 block they
-      belong to: users copy one block at a time.
+
+    Reference:
+
+    - Section 8 (exposure controls / PPE): per ingredient, from a curated supplier SDS
+      whose original PDF we hold; each block cites supplier + revision date.
+    - Section 15: from the government regulatory lists we hold for `region`, NOT from
+      supplier SDSs.
+    - Sections 4, 5, 6, 7, 10, 13: quoted per ingredient from its supplier SDS, never
+      merged into text for the mixture. Sections 11, 12: listed per ingredient; the
+      mixture as a whole needs test data.
+    - Sections 1, 3: from what the user gave (`product`, the ingredient list).
+    - Sections 9, 14: NOT drafted by design. The mixture's physical / transport values
+      cannot be derived from its ingredients; the result lists the fields to fill in.
+    - Section 2 (hazard classification) may come back not drafted, with the reason.
+    - Section 16: fixed text and the draft disclaimer.
+    - Show `truncation_note` / `exposure_limits_note` next to the block they belong to:
+      users copy one block at a time.
     """
     error_msg = None
     success = True
@@ -397,7 +425,9 @@ async def draft_sds_sections(
             )
         data = await _direct_sds_draft(
             [SdsIngredient.model_validate(i).model_dump() for i in ingredients],
-            sections, region, lang=lang)
+            sections, region, lang=lang,
+            product=(SdsProductInfo.model_validate(product).model_dump(exclude_none=True)
+                     if product is not None else None))
         # Free: the backend registers `draft_sds_sections` as `_free()` in its MCP
         # billing table, so no credits line (same shape as the lookup tools). If that
         # ever gets a price, this tool must start rendering usage like the value tools.
@@ -407,10 +437,13 @@ async def draft_sds_sections(
         )
     finally:
         # Hand-written payload (redaction decision): ingredient names and the
-        # requested scope, never the concentrations.
+        # requested scope, never the concentrations; of `product` only which fields
+        # were given, never their values (names, addresses and phone numbers).
+        given = sorted(k for k, v in (product.model_dump() if isinstance(product, BaseModel)
+                                      else product or {}).items() if v)
         _log_intent("draft_sds_sections", names,
-                    _intent_params({"ingredients": names,
-                                    "sections": sections, "region": region}, intent),
+                    _intent_params({"ingredients": names, "sections": sections, "region": region,
+                                    **({"product_fields": given} if given else {})}, intent),
                     success=success, error_message=error_msg)
 
 

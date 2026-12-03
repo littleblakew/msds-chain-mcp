@@ -1824,7 +1824,7 @@
     "readOnlyHint": true,
     "title": "Draft SDS Sections"
    },
-   "description": "Draft Section 8 (exposure controls / PPE) and Section 15 (regulatory information)\nof an SDS for the user's OWN mixture, from its ingredient list. No LLM: every line\ncarries its source. Section 2 (mixture classification) is not drafted.\n\n- Section 8: per ingredient, from a curated supplier SDS whose original PDF we\n  hold; each block cites supplier + revision date.\n- Section 15: from the government regulatory lists we hold for `region`, NOT\n  from supplier SDSs.\n\nHow to present (do not violate):\n- Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; the SDS\n  issuer must verify every line.\n- If Section 15 `lists_checked` is null, the lists could NOT be read: say nothing\n  was checked, never \"not on any list\".\n- List every `not_drafted`, `unresolved` and `lookup_failed` ingredient; that is\n  what the user must supply (upload_msds_pdf, or a CAS number).\n- Show `truncation_note` / `exposure_limits_note` next to the Section 8 block they\n  belong to: users copy one block at a time.",
+   "description": "Draft sections of an SDS for the user's OWN mixture, from its ingredient list. No LLM:\nevery section states its basis and every quoted line carries its source.\n\nHow to present (do not violate):\n- Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; a qualified\n  person must review and issue it. Never call the result a complete or compliant SDS.\n- Say every section marked not drafted, with its reason and its `missing_inputs`;\n  never fill a value into Section 9 or 14 yourself, and never state a hazard\n  classification the result does not contain.\n- If Section 15 `lists_checked` is null, the lists could NOT be read: say nothing\n  was checked, never \"not on any list\".\n- List every `not_drafted`, `unresolved` and `lookup_failed` ingredient; that is\n  what the user must supply (upload_msds_pdf, or a CAS number).\n\nReference:\n\n- Section 8 (exposure controls / PPE): per ingredient, from a curated supplier SDS\n  whose original PDF we hold; each block cites supplier + revision date.\n- Section 15: from the government regulatory lists we hold for `region`, NOT from\n  supplier SDSs.\n- Sections 4, 5, 6, 7, 10, 13: quoted per ingredient from its supplier SDS, never\n  merged into text for the mixture. Sections 11, 12: listed per ingredient; the\n  mixture as a whole needs test data.\n- Sections 1, 3: from what the user gave (`product`, the ingredient list).\n- Sections 9, 14: NOT drafted by design. The mixture's physical / transport values\n  cannot be derived from its ingredients; the result lists the fields to fill in.\n- Section 2 (hazard classification) may come back not drafted, with the reason.\n- Section 16: fixed text and the draft disclaimer.\n- Show `truncation_note` / `exposure_limits_note` next to the block they belong to:\n  users copy one block at a time.",
    "execution": null,
    "icons": null,
    "inputSchema": {
@@ -1854,6 +1854,106 @@
        "chemical"
       ],
       "title": "SdsIngredient",
+      "type": "object"
+     },
+     "SdsProductInfo": {
+      "description": "Section 1 (identification) and Section 16 (revision date) of the user's own product.\nOnly what the user said: every field left out is listed back as an input still needed.",
+      "properties": {
+       "emergency_phone": {
+        "anyOf": [
+         {
+          "maxLength": 60,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Emergency Phone"
+       },
+       "product_name": {
+        "anyOf": [
+         {
+          "maxLength": 200,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Product Name"
+       },
+       "product_use": {
+        "anyOf": [
+         {
+          "maxLength": 500,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Intended use.",
+        "title": "Product Use"
+       },
+       "revision_date": {
+        "anyOf": [
+         {
+          "maxLength": 40,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Revision date of the user's SDS (Section 16).",
+        "title": "Revision Date"
+       },
+       "supplier_address": {
+        "anyOf": [
+         {
+          "maxLength": 500,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Supplier Address"
+       },
+       "supplier_name": {
+        "anyOf": [
+         {
+          "maxLength": 200,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Supplier Name"
+       },
+       "supplier_phone": {
+        "anyOf": [
+         {
+          "maxLength": 60,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Supplier Phone"
+       }
+      },
+      "title": "SdsProductInfo",
       "type": "object"
      }
     },
@@ -1892,6 +1992,18 @@
       "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
       "title": "Lang"
      },
+     "product": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/SdsProductInfo"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The user's own product details for Sections 1 and 16. Pass only what the user gave; never invent a name, supplier or phone number."
+     },
      "region": {
       "anyOf": [
        {
@@ -1918,7 +2030,7 @@
        }
       ],
       "default": null,
-      "description": "Which sections to draft: a subset of [8, 15]. Omit for both.",
+      "description": "Which SDS sections to draft, any of 1-16. Omit for [8, 15].",
       "title": "Sections"
      }
     },

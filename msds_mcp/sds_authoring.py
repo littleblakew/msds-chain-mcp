@@ -206,90 +206,131 @@ def _format_sds_draft(data: dict, lang: str | None = None) -> str:
       ③ `not_drafted` / `unresolved` / `lookup_failed` are listed to the user: they
          are the "what is missing, upload it" entry point, not noise to hide.
     `notice` goes first and verbatim: this is a draft, not a compliant SDS.
+
+    A request for any section other than 8 / 15 comes back in the per-section shape
+    (`sections["<n>"]` carries `section` / `basis` / `drafted`): that one is rendered by
+    `sds_draft_full`, which reuses the §8 / §15 / gap helpers below.
     """
     lg = _normalize_catalog_lang(lang or LANG)
     s = _SDS_DRAFT_STRINGS.get(lg, _SDS_DRAFT_STRINGS["en"])
-
-    def flat(v) -> str:
-        # Names and concentrations are the caller's own text, echoed into headings:
-        # one line, capped, so they cannot forge a heading or a source line.
-        return " ".join(str(v).split())[:120]
-
-    def who(item: dict) -> str:
-        name = flat(item.get("chemical") or "?")
-        if item.get("cas"):
-            name += f" (CAS {flat(item['cas'])})"
-        if item.get("concentration"):
-            name += f" — {flat(item['concentration'])}"
-        return name
+    sections = data.get("sections") or {}
+    if any(isinstance(v, dict) and "section" in v for v in sections.values()):
+        from msds_mcp.sds_draft_full import _format_full_draft
+        return _format_full_draft(data, lg)
 
     lines = [f"**{s['title']}**\n"]
     if data.get("notice"):
         lines.append(f"> {data['notice']}\n")
-    sections = data.get("sections") or {}
     gaps = False
 
     s8 = sections.get("8")
     if s8 is not None:
         lines.append(f"## {s['s8']}\n")
-        for item in s8.get("drafted") or []:
-            c = item.get("citation") or {}
-            src = ", ".join(str(x) for x in (
-                c.get("supplier"),
-                f"{s['revision']} {c['revision_date']}" if c.get("revision_date") else None,
-                c.get("region"),
-            ) if x)
-            lines.append(f"### {who(item)}")
-            lines.append(f"*{s['source']}: {src or '—'} · {s['pdf']}*")
-            if item.get("physical_form_disclosure"):
-                lines.append(f"> {item['physical_form_disclosure']}")
-            # Per-row, above the text: users copy blocks one at a time into their own
-            # SDS, so a warning parked in a summary would be read after the copy.
-            if item.get("possibly_truncated"):
-                lines.append(f"> {item.get('truncation_note') or s['truncated']}")
-            if item.get("exposure_limits_in_text") == "not_found":
-                lines.append(f"> {item.get('exposure_limits_note') or s['limits_not_found']}")
-            body = (item.get("content") or "").strip()
-            fence = "`" * max(3, 1 + max((len(r) for r in re.findall(r"`+", body)), default=0))
-            lines.append(f"{fence}\n{body}\n{fence}\n")
-        not_drafted = s8.get("not_drafted") or []
-        if not_drafted:
-            gaps = True
-            lines.append(f"**{s['not_drafted']}:**")
-            lines.extend(f"- {who(i)}: {i.get('note') or i.get('reason') or '—'}"
-                         for i in not_drafted)
-            lines.append("")
+        lines.extend(_draft_blocks(s8.get("drafted") or [], s))
+        gaps = _draft_not_drafted(s8.get("not_drafted") or [], s, lines) or gaps
 
     s15 = sections.get("15")
     if s15 is not None:
-        region = s15.get("region") or "—"
-        lines.append(f"## {s['s15']} ({region})\n")
-        checked = s15.get("lists_checked")
-        regional = checked is not None and any(
-            (e.get("region") or "").upper() == region.upper() for e in checked)
-        if checked is not None and not regional:
-            # Only the international conventions were checked: "not on the lists
-            # checked" below must not be read as a finding for this region.
-            lines.append(s["no_regional"].format(region=region))
-        else:
-            lines.append(f"*{s['s15_basis']} {region}.*")
-        if checked is None:
-            lines.append(s["lists_unreadable"])
-        else:
-            names = [e.get("list") for e in checked if e.get("list")]
-            lines.append(f"**{s['lists_checked']}:** {'; '.join(names) or '—'}\n")
-            for ing in s15.get("ingredients") or []:
-                if ing.get("lists_unavailable"):
-                    status = s["not_checked"]
-                elif ing.get("listed_on"):
-                    status = f"{s['listed_on']}: " + "; ".join(
-                        e.get("list") or "?" for e in ing["listed_on"])
-                else:
-                    status = s["not_listed"]
-                lines.append(f"- **{who(ing)}**: {status}")
-        if s15.get("scope_note"):
-            lines.append(f"\n> {s15['scope_note']}\n")
+        lines.append(f"## {s['s15']} ({s15.get('region') or '—'})\n")
+        lines.extend(_draft_s15_body(s15, s))
 
+    if _draft_gaps(data, s, lg, lines) or gaps:
+        lines.append(s["missing"])
+    return "\n".join(lines).rstrip()
+
+
+def _draft_flat(v) -> str:
+    # Names and concentrations are the caller's own text, echoed into headings:
+    # one line, capped, so they cannot forge a heading or a source line.
+    return " ".join(str(v).split())[:120]
+
+
+def _draft_who(item: dict) -> str:
+    name = _draft_flat(item.get("chemical") or "?")
+    if item.get("cas"):
+        name += f" (CAS {_draft_flat(item['cas'])})"
+    if item.get("concentration"):
+        name += f" — {_draft_flat(item['concentration'])}"
+    return name
+
+
+def _draft_fenced(body: str) -> str:
+    # Supplier text can hold backticks: the fence is longer than any run inside it.
+    fence = "`" * max(3, 1 + max((len(r) for r in re.findall(r"`+", body)), default=0))
+    return f"{fence}\n{body}\n{fence}\n"
+
+
+def _draft_blocks(items: list[dict], s: dict) -> list[str]:
+    """One block per ingredient, text copied from that ingredient's supplier SDS."""
+    lines = []
+    for item in items:
+        c = item.get("citation") or {}
+        src = ", ".join(str(x) for x in (
+            c.get("supplier"),
+            f"{s['revision']} {c['revision_date']}" if c.get("revision_date") else None,
+            c.get("region"),
+        ) if x)
+        lines.append(f"### {_draft_who(item)}")
+        lines.append(f"*{s['source']}: {src or '—'} · {s['pdf']}*")
+        if item.get("physical_form_disclosure"):
+            lines.append(f"> {item['physical_form_disclosure']}")
+        # Per-row, above the text: users copy blocks one at a time into their own
+        # SDS, so a warning parked in a summary would be read after the copy.
+        if item.get("possibly_truncated"):
+            lines.append(f"> {item.get('truncation_note') or s['truncated']}")
+        if item.get("exposure_limits_in_text") == "not_found":
+            lines.append(f"> {item.get('exposure_limits_note') or s['limits_not_found']}")
+        lines.append(_draft_fenced((item.get("content") or "").strip()))
+    return lines
+
+
+def _draft_not_drafted(items: list[dict], s: dict, lines: list[str]) -> bool:
+    """Append the per-ingredient gaps; True when there were any."""
+    if not items:
+        return False
+    lines.append(f"**{s['not_drafted']}:**")
+    # `unresolved` / `lookup_failed` come without a note: say them in the reader's language.
+    labels = {"unresolved": s["unresolved"], "lookup_failed": s["lookup_failed"]}
+    lines.extend(f"- {_draft_who(i)}: {i.get('note') or labels.get(i.get('reason')) or i.get('reason') or '—'}"
+                 for i in items)
+    lines.append("")
+    return True
+
+
+def _draft_s15_body(s15: dict, s: dict) -> list[str]:
+    lines = []
+    region = s15.get("region") or "—"
+    checked = s15.get("lists_checked")
+    regional = checked is not None and any(
+        (e.get("region") or "").upper() == region.upper() for e in checked)
+    if checked is not None and not regional:
+        # Only the international conventions were checked: "not on the lists
+        # checked" below must not be read as a finding for this region.
+        lines.append(s["no_regional"].format(region=region))
+    else:
+        lines.append(f"*{s['s15_basis']} {region}.*")
+    if checked is None:
+        lines.append(s["lists_unreadable"])
+    else:
+        names = [e.get("list") for e in checked if e.get("list")]
+        lines.append(f"**{s['lists_checked']}:** {'; '.join(names) or '—'}\n")
+        for ing in s15.get("ingredients") or []:
+            if ing.get("lists_unavailable"):
+                status = s["not_checked"]
+            elif ing.get("listed_on"):
+                status = f"{s['listed_on']}: " + "; ".join(
+                    e.get("list") or "?" for e in ing["listed_on"])
+            else:
+                status = s["not_listed"]
+            lines.append(f"- **{_draft_who(ing)}**: {status}")
+    if s15.get("scope_note"):
+        lines.append(f"\n> {s15['scope_note']}\n")
+    return lines
+
+
+def _draft_gaps(data: dict, s: dict, lg: str, lines: list[str]) -> bool:
+    """Append the ingredients that were not identified or whose lookup failed; True when any."""
+    gaps = False
     unresolved = data.get("unresolved") or []
     if unresolved:
         gaps = True
@@ -302,15 +343,13 @@ def _format_sds_draft(data: dict, lang: str | None = None) -> str:
             reason = reason or _unresolved_boolean_note(lg)
             # The backend's reason already opens with the query; don't print it twice.
             lines.append(f"- {reason}" if (u.get("chemical") or "\0") in reason
-                         else f"- {who(u)}: {reason}")
+                         else f"- {_draft_who(u)}: {reason}")
         lines.append("")
     failed = data.get("lookup_failed") or []
     if failed:
         gaps = True
-        lines.append(f"**{s['lookup_failed']}:** " + "; ".join(who(f) for f in failed) + "\n")
-    if gaps:
-        lines.append(s["missing"])
-    return "\n".join(lines).rstrip()
+        lines.append(f"**{s['lookup_failed']}:** " + "; ".join(_draft_who(f) for f in failed) + "\n")
+    return gaps
 
 
 _SDS_QUALITY_STRINGS = {'en': {'title': 'SDS quality check',
