@@ -367,7 +367,7 @@ async def draft_sds_sections(
         description='Jurisdiction for Section 15, e.g. "EU", "US", "TW", "KR". Required '
                     'whenever Section 15 is drafted (the default). Ask the user; there is '
                     'no neutral default.')] = None,
-    sections: Annotated[list[int] | None, Field(
+    sections: Annotated[list[Annotated[int, Field(ge=1, le=16)]] | None, Field(
         description="Which SDS sections to draft, any of 1-16. Omit for [8, 15].")] = None,
     product: Annotated[SdsProductInfo | None, Field(
         description="The user's own product details for Sections 1 and 16. Pass only what "
@@ -432,13 +432,14 @@ async def draft_sds_sections(
         # billing table, so no credits line (same shape as the lookup tools). If that
         # ever gets a price, this tool must start rendering usage like the value tools.
         return CallToolResult(
-            content=[TextContent(type="text", text=_format_sds_draft(data, lang))],
+            content=[TextContent(type="text", text=_format_sds_draft(data, lang, sections))],
             structured_content=_strip_usage(data),
         )
     finally:
         # Hand-written payload (redaction decision): ingredient names and the
         # requested scope, never the concentrations; of `product` only which fields
-        # were given, never their values (names, addresses and phone numbers).
+        # were given, never their values. The rendered response is logged as for every
+        # tool (`_reported`), and it echoes concentrations and the Section 1 fields.
         given = sorted(k for k, v in (product.model_dump() if isinstance(product, BaseModel)
                                       else product or {}).items() if v)
         _log_intent("draft_sds_sections", names,

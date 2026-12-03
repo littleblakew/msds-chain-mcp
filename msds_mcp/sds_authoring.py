@@ -194,7 +194,7 @@ _SDS_DRAFT_STRINGS = {
 }
 
 
-def _format_sds_draft(data: dict, lang: str | None = None) -> str:
+def _format_sds_draft(data: dict, lang: str | None = None, requested: list[int] | None = None) -> str:
     """Render `/api/v2/sds-draft` (CI-1138). Pure function, testable without a backend.
 
     🔴 Three rendering red lines — the backend guarantees the data; a template that
@@ -216,7 +216,7 @@ def _format_sds_draft(data: dict, lang: str | None = None) -> str:
     sections = data.get("sections") or {}
     if any(isinstance(v, dict) and "section" in v for v in sections.values()):
         from msds_mcp.sds_draft_full import _format_full_draft
-        return _format_full_draft(data, lg)
+        return _format_full_draft(data, lg, requested)
 
     lines = [f"**{s['title']}**\n"]
     if data.get("notice"):
@@ -284,13 +284,16 @@ def _draft_blocks(items: list[dict], s: dict) -> list[str]:
     return lines
 
 
-def _draft_not_drafted(items: list[dict], s: dict, lines: list[str]) -> bool:
-    """Append the per-ingredient gaps; True when there were any."""
+def _draft_not_drafted(items: list[dict], s: dict, lines: list[str], *, labels: bool = False) -> bool:
+    """Append the per-ingredient gaps; True when there were any.
+
+    `labels`: the per-section shape sends `unresolved` / `lookup_failed` without a note, so
+    say them in the reader's language. Off for the Section 8 / 15 response, whose text
+    stays exactly as it was."""
     if not items:
         return False
     lines.append(f"**{s['not_drafted']}:**")
-    # `unresolved` / `lookup_failed` come without a note: say them in the reader's language.
-    labels = {"unresolved": s["unresolved"], "lookup_failed": s["lookup_failed"]}
+    labels = {"unresolved": s["unresolved"], "lookup_failed": s["lookup_failed"]} if labels else {}
     lines.extend(f"- {_draft_who(i)}: {i.get('note') or labels.get(i.get('reason')) or i.get('reason') or '—'}"
                  for i in items)
     lines.append("")

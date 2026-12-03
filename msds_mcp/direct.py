@@ -104,6 +104,10 @@ async def _direct_storage(chemicals: list[str], lang: str | None = None,
         return _billed_json(res)
 
 
+_SDS_PRODUCT_FIELDS = ("product_name", "product_use", "supplier_name", "supplier_address",
+                       "supplier_phone", "emergency_phone", "revision_date")
+
+
 async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
                            region: str | None, lang: str | None = None,
                            product: dict | None = None) -> dict:
@@ -116,7 +120,8 @@ async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
     """
     payload: dict = {"ingredients": ingredients,
                      "lang": _normalize_catalog_lang(lang or LANG)}
-    for k, v in (product or {}).items():
+    for k in _SDS_PRODUCT_FIELDS:      # whitelist: `product` never overrides the keys above
+        v = (product or {}).get(k)
         if isinstance(v, str) and v.strip():
             payload[k] = v.strip()
     if sections:

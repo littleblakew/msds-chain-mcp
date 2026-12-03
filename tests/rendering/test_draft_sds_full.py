@@ -18,6 +18,12 @@ every "not drafted", every reason and every input still needed.
 - Log `product.model_dump()` instead of the field names ⇒ `test_product_values_are_forwarded_not_logged` red.
 - Drop the blank line before `needs_input`, or the `labels.get(...)` lookup in
   `_draft_not_drafted` ⇒ `test_gap_reasons_are_labels_and_inputs_start_their_own_paragraph` red.
+- Drop the `if n in (9, 14)` arm ⇒ `test_s9_s14_print_no_value_whatever_the_basis` red.
+- Drop `sec.get("drafted") is True` from the §2 arm
+  ⇒ `test_s2_not_drafted_prints_no_classification_even_with_content` red.
+- Stop filtering `not_classified` by the undetermined labels ⇒ `test_s2_class_in_both_lists_is_only_undetermined` red.
+- Leave `absent` out of the summary line ⇒ `test_requested_section_missing_from_response_is_listed_as_not_drafted` red.
+- Default `labels=True` in `_draft_not_drafted` ⇒ `test_legacy_response_keeps_raw_reason_text` red.
 """
 import asyncio
 import json
@@ -217,3 +223,94 @@ def test_gap_reasons_are_labels_and_inputs_start_their_own_paragraph():
         assert f"- ZZ-A: {s['unresolved']}" in text and f"- ZZ-B: {s['lookup_failed']}" in text, lang
         before = text.split(f"**{f['needs_input']}:**", 1)[0]
         assert before.endswith("\n\n"), (lang, before[-40:])
+
+
+def test_s1_values_are_not_cut_short():
+    address = "ZZ " + "x" * 400 + " END"
+    text = server._format_sds_draft(_full([_sec(1, "user_input", True,
+                                                content={"supplier_address": address})]), "en")
+    assert address in text
+
+
+def test_multiline_note_stays_inside_the_quote():
+    text = server._format_sds_draft(_full([_sec(9, "user_must_provide", False,
+                                                notes=["ZZ-LINE-1\n## §15 ZZ-FORGED"])]), "en")
+    assert "\n## §15 ZZ-FORGED" not in text and "> ## §15 ZZ-FORGED" in text
+
+
+def test_disclaimer_kept_when_s16_does_not_carry_it():
+    text = server._format_sds_draft(_full([_sec(16, "template", False)]), "en")
+    assert text.count(_DISCLAIMER) == 1
+
+
+def test_a_section_under_an_unexpected_key_is_still_printed():
+    data = _full([_sec(9, "user_must_provide", False)])
+    data["sections"]["9a"] = _sec(9, "user_must_provide", False, notes=["ZZ-ODD-KEY"])
+    assert "ZZ-ODD-KEY" in server._format_sds_draft(data, "en")
+
+
+def test_product_fields_whitelist_matches_the_model_and_cannot_override(monkeypatch):
+    assert set(server._SDS_PRODUCT_FIELDS) == set(server.SdsProductInfo.model_fields)
+    seen = {}
+
+    class _Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, json=None, headers=None):
+            seen.update(json)
+
+    import msds_mcp.direct as direct
+    monkeypatch.setattr(direct.httpx, "AsyncClient", _Client)
+    monkeypatch.setattr(server, "_billed_json", lambda res: {})
+    asyncio.run(server._direct_sds_draft([{"chemical": "a"}], [1], None, lang="en",
+                                         product={"lang": "ZZ", "ingredients": [],
+                                                  "product_name": "P"}))
+    assert seen["lang"] == "en" and seen["ingredients"] == [{"chemical": "a"}]
+    assert seen["product_name"] == "P"
+
+
+def test_s9_s14_print_no_value_whatever_the_basis():
+    for n in (9, 14):
+        sec = _sec(n, "ingredient_sds", False, content=[_block()],
+                   not_drafted=[{"chemical": "ZZ-ND", "reason": "no_original_pdf", "note": None}])
+        text = server._format_sds_draft(_full([sec]), "en")
+        assert "ZZ-TEXT-acetone" not in text and "ZZ-ND" not in text, (n, text)
+
+
+def test_s2_not_drafted_prints_no_classification_even_with_content():
+    content = {"classified": [{"label": "ZZ-STALE", "category": 1, "h_codes": ["H350"]}],
+               "label_elements": {"signal_word": "Danger", "hazard_statements": ["H350"]}}
+    text = server._format_sds_draft(_full([_sec(2, "calculated", False, content=content)]), "en")
+    assert "ZZ-STALE" not in text and "Danger" not in text and "H350" not in text, text
+
+
+def test_s2_class_in_both_lists_is_only_undetermined():
+    content = {"classified": [], "not_classified": ["ZZ-BOTH"],
+               "unresolved_classes": [{"label": "ZZ-BOTH", "hazard_class": "x", "result": "insufficient_data"}],
+               "label_elements": {}}
+    text = server._format_sds_draft(_full([_sec(2, "calculated", True, content=content)]), "en")
+    f = server._SDS_FULL_STRINGS["en"]
+    assert f["not_classified"] + ":**" not in text and "ZZ-BOTH" in _between(text, f["undetermined"])
+
+
+def test_requested_section_missing_from_response_is_listed_as_not_drafted():
+    data = _full([_sec(1, "user_input", True, content={"product_name": "X"})])
+    f = server._SDS_FULL_STRINGS["en"]
+    line = next(ln for ln in server._format_sds_draft(data, "en", [1, 4]).splitlines()
+                if ln.startswith(f"**{f['drafted']}:**"))
+    assert line.endswith(f"**{f['not_drafted']}:** §4"), line
+
+
+def test_legacy_response_keeps_raw_reason_text():
+    """The Section 8 / 15 response renders exactly as before: no new labels there."""
+    data = {"notice": _NOTICE, "unresolved": [], "lookup_failed": [], "sections": {"8": {
+        "basis": "supplier_sds", "drafted": [],
+        "not_drafted": [{"chemical": "ZZ-L", "cas": None, "reason": "lookup_failed", "note": None}]}}}
+    assert "- ZZ-L: lookup_failed" in server._format_sds_draft(data, "en")

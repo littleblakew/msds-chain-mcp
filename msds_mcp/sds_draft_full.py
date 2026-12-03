@@ -164,31 +164,48 @@ _SDS_FULL_STRINGS = {
            "revision_date": "Fecha de revisión", "abbreviations": "Abreviaturas"},
 }
 
+def _quote(text) -> list[str]:
+    """A backend sentence as a blockquote; every line quoted so none of it escapes the quote."""
+    return [f"> {ln}" if ln.strip() else ">" for ln in str(text).splitlines() or [""]]
+
+
+def _value(v) -> str:
+    # The user's own Section 1 text: one line, never cut short (the request caps each field),
+    # since users copy it into their SDS.
+    return " ".join(str(v).split())
+
+
 # Bases whose gaps are already listed per ingredient (`not_drafted`) — printing
 # `missing_inputs` too would list every gap twice.
 _PER_INGREDIENT_BASES = frozenset({"ingredient_sds", "ingredient_listing", "existing"})
 
 
-def _format_full_draft(data: dict, lg: str) -> str:
+def _format_full_draft(data: dict, lg: str, requested: list[int] | None = None) -> str:
     s = _SDS_DRAFT_STRINGS.get(lg, _SDS_DRAFT_STRINGS["en"])
     f = _SDS_FULL_STRINGS.get(lg, _SDS_FULL_STRINGS["en"])
     sections = data.get("sections") or {}
-    keys = sorted((k for k in sections if str(k).isdigit()), key=int)
+    # Numeric order; any other key is still printed (last), never dropped.
+    keys = sorted(sections, key=lambda k: (0, int(k), "") if str(k).isdigit() else (1, 0, str(k)))
+    keys = [k for k in keys if isinstance(sections[k], dict)]
 
     lines = [f"**{s['title']}**\n"]
     if data.get("notice"):
-        lines.append(f"> {data['notice']}\n")
-    if data.get("disclaimer") and "16" not in keys:
-        # §16 carries the disclaimer as its note; without §16 it would never be shown.
-        lines.append(f"> {data['disclaimer']}\n")
+        lines.extend(_quote(data["notice"]) + [""])
+    s16_notes = (sections.get("16") or {}).get("notes") or [] if "16" in keys else []
+    if data.get("disclaimer") and data["disclaimer"] not in s16_notes:
+        # §16 normally carries the disclaimer as its note; without it the reader would never see it.
+        lines.extend(_quote(data["disclaimer"]) + [""])
     drafted = [k for k in keys if sections[k].get("drafted")]
     skipped = [k for k in keys if not sections[k].get("drafted")]
+    # A requested section the response does not hold is not drafted either: say it.
+    absent = [str(n) for n in sorted(set(requested or [])) if str(n) not in sections]
     lines.append(f"**{f['drafted']}:** {', '.join('§' + k for k in drafted) or '—'} · "
-                 f"**{f['not_drafted']}:** {', '.join('§' + k for k in skipped) or '—'}\n")
+                 f"**{f['not_drafted']}:** {', '.join('§' + k for k in skipped + absent) or '—'}\n")
 
     gaps = False
     for k in keys:
-        gaps = _render_section(int(k), sections[k], s, f, lines) or gaps
+        n = int(k) if str(k).isdigit() else sections[k].get("section")
+        gaps = _render_section(n if isinstance(n, int) else 0, sections[k], s, f, lines) or gaps
 
     if _draft_gaps(data, s, lg, lines) or gaps:
         lines.append(s["missing"])
@@ -205,22 +222,25 @@ def _render_section(n: int, sec: dict, s: dict, f: dict, lines: list[str]) -> bo
     if not sec.get("drafted"):
         lines.append(f"**{f['not_drafted']}**")
     for note in sec.get("notes") or []:
-        lines.append(f"> {note}")
+        lines.extend(_quote(note))
     lines.append("")
 
     content = sec.get("content")
     gaps = False
-    if basis == "existing" and n == 8 and isinstance(content, dict):
+    if n in (9, 14):
+        pass    # by number, whatever the basis says: these sections never carry a value here
+    elif basis == "existing" and n == 8 and isinstance(content, dict):
         lines.extend(_draft_blocks(content.get("drafted") or [], s))
-        gaps = _draft_not_drafted(content.get("not_drafted") or [], s, lines)
+        gaps = _draft_not_drafted(content.get("not_drafted") or [], s, lines, labels=True)
     elif basis == "existing" and n == 15 and isinstance(content, dict):
         lines.extend(_draft_s15_body(content, s))
     elif basis in ("ingredient_sds", "ingredient_listing"):
         lines.extend(_draft_blocks(content if isinstance(content, list) else [], s))
-        gaps = _draft_not_drafted(sec.get("not_drafted") or [], s, lines)
+        gaps = _draft_not_drafted(sec.get("not_drafted") or [], s, lines, labels=True)
     elif n == 1 and isinstance(content, dict):
-        lines.extend(f"- `{_draft_flat(k)}`: {_draft_flat(v)}" for k, v in content.items())
-    elif n == 2 and isinstance(content, dict):
+        lines.extend(f"- `{_draft_flat(k).replace('`', '')}`: {_value(v)}"
+                     for k, v in content.items() if v is not None and str(v).strip())
+    elif n == 2 and sec.get("drafted") is True and isinstance(content, dict):
         lines.extend(_section2(content, f))
     elif n == 3 and isinstance(content, list):
         lines.extend(_section3_row(r, s) for r in content if isinstance(r, dict))
@@ -230,7 +250,6 @@ def _render_section(n: int, sec: dict, s: dict, f: dict, lines: list[str]) -> bo
         if abbr:
             lines.append(f"- {f['abbreviations']}:")
             lines.extend(f"  - {_draft_flat(a)}" for a in abbr)
-    # `user_must_provide` (§9 / §14) has no content by design: only the fields below.
 
     missing = sec.get("missing_inputs") or []
     if missing and basis not in _PER_INGREDIENT_BASES:
@@ -258,14 +277,15 @@ def _section3_row(row: dict, s: dict) -> str:
 def _section2(content: dict, f: dict) -> list[str]:
     lines = []
     if content.get("primary_action"):
-        lines.append(f"> {content['primary_action']}")
+        lines.extend(_quote(content["primary_action"]))
     label = content.get("label_elements") or {}
     word = label.get("signal_word")
     lines.append(f"- {f['signal_word']}: {_draft_flat(word) if word else f['signal_undetermined']}")
     if label.get("hazard_statements"):
         lines.append(f"- {f['hazard_statements']}: "
                      + ", ".join(_draft_flat(h) for h in label["hazard_statements"]))
-    pics = [p.get("label") or p.get("code") for p in label.get("pictograms") or [] if isinstance(p, dict)]
+    pics = [(p.get("label") or p.get("code")) if isinstance(p, dict) else p
+            for p in label.get("pictograms") or []]
     if pics:
         lines.append(f"- {f['pictograms']}: " + ", ".join(_draft_flat(p) for p in pics if p))
     classified = content.get("classified") or []
@@ -285,7 +305,9 @@ def _section2(content: dict, f: dict) -> list[str]:
         lines.append(f"\n**{f['undetermined']}:**")
         lines.extend(f"- {_draft_flat(u.get('label') or u.get('hazard_class') or '?')}: "
                      f"`{_draft_flat(u.get('result') or '?')}`" for u in undetermined)
-    not_classified = content.get("not_classified") or []
+    # A class listed as undetermined is never also printed as "not classified".
+    undetermined_labels = {u.get("label") for u in undetermined} | {u.get("hazard_class") for u in undetermined}
+    not_classified = [x for x in content.get("not_classified") or [] if x not in undetermined_labels]
     if not_classified:
         lines.append(f"\n**{f['not_classified']}:** " + "; ".join(_draft_flat(x) for x in not_classified))
     return lines
