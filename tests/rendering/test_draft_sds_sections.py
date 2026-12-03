@@ -6,12 +6,12 @@ The backend guarantees the data; these pin that the text an LLM reads does not d
 
 - In `_format_sds_draft`, render `lists_checked is None` through the normal branch
   (delete the `if checked is None:` arm) ⇒ `test_unreadable_lists_are_not_rendered_as_not_listed` red.
-- Delete the `not_drafted` loop ⇒ `test_every_gap_is_listed_to_the_user` red.
+- Make `_draft_not_drafted` return before listing ⇒ `test_every_gap_is_listed_to_the_user` red.
 - Move the `notice` line after the sections ⇒ `test_notice_comes_first_and_verbatim` red.
 - Drop the `s15_basis` line ⇒ `test_s15_says_its_source_is_the_lists_not_the_supplier_sds` red.
 - Set `regional = True` unconditionally ⇒ `test_region_without_its_own_list_is_not_a_finding` red.
-- Return `str(v)` from `flat()` ⇒ `test_user_text_cannot_forge_a_heading` red.
-- Hard-code the fence to three backticks ⇒ `test_backticks_in_sds_text_cannot_close_the_fence` red.
+- Return `str(v)` from `_draft_flat()` ⇒ `test_user_text_cannot_forge_a_heading` red.
+- Hard-code the fence in `_draft_fenced` to three backticks ⇒ `test_backticks_in_sds_text_cannot_close_the_fence` red.
 - Revert `_takes_batch` to `"chemicals" in …` ⇒ `test_timeout_gives_batch_advice` red.
 - Delete the `possibly_truncated` arm, or move both row notes after the section loop
   ⇒ `test_row_notes_sit_inside_their_own_block` red.
@@ -120,8 +120,9 @@ def test_tool_forwards_the_request_and_never_the_intent(monkeypatch):
     """入参原样到后端（dict 与 model 都接）；`intent` 只记录不转发（CI-823）。"""
     seen = {}
 
-    async def fake(ingredients, sections, region, lang=None):
-        seen.update(ingredients=ingredients, sections=sections, region=region, lang=lang)
+    async def fake(ingredients, sections, region, lang=None, product=None):
+        seen.update(ingredients=ingredients, sections=sections, region=region, lang=lang,
+                    product=product)
         return _payload()
 
     monkeypatch.setattr(server, "_direct_sds_draft", fake)
@@ -133,7 +134,7 @@ def test_tool_forwards_the_request_and_never_the_intent(monkeypatch):
     finally:
         server.set_caller_credential(None)
     assert seen == {"ingredients": [{"chemical": "acetone", "concentration": "60%"}],
-                    "sections": [15], "region": "TW", "lang": "ja"}
+                    "sections": [15], "region": "TW", "lang": "ja", "product": None}
     assert "ZZ-INTENT" not in repr(seen)
     assert res.content[0].text.startswith(f"**{server._SDS_DRAFT_STRINGS['ja']['title']}**")
 

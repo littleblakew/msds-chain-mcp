@@ -26,7 +26,7 @@ import types
 import ui_compat_card
 from request_identity import set_caller_credential
 
-from msds_mcp import app, blocks, calls, direct, disclosures, params, regulatory_lists, render, sds_authoring
+from msds_mcp import app, blocks, calls, direct, disclosures, params, regulatory_lists, render, sds_authoring, sds_draft_full
 from msds_mcp import safety_tools, audit_tools, lookup_tools, document_tools, check_tools, route_tools  # noqa: E402 — listed order
 
 from msds_mcp.app import API_KEY, __version__, _CARD_LINK_ORIGIN, _UPGRADE_ORIGIN, mcp  # noqa: F401
@@ -34,7 +34,7 @@ from msds_mcp.app import API_KEY, __version__, _CARD_LINK_ORIGIN, _UPGRADE_ORIGI
 # Tool registration order is the order of `tools/list`; these modules register on import, in
 # the order the tools are listed to clients. Helper-only modules are imported by their users.
 _MODULES = (
-    app, params, render, calls, direct, regulatory_lists, sds_authoring, disclosures, blocks,
+    app, params, render, calls, direct, regulatory_lists, sds_authoring, sds_draft_full, disclosures, blocks,
     safety_tools, audit_tools, lookup_tools, document_tools, check_tools, route_tools,
 )
 

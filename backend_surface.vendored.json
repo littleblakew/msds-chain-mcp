@@ -648,11 +648,47 @@
     },
     {
       "body_params": {
+        "concentration_basis": {
+          "required": false,
+          "type": "string"
+        },
+        "emergency_phone": {
+          "required": false,
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "json",
+            "pdf"
+          ],
+          "required": false,
+          "type": "string"
+        },
         "ingredients": {
           "required": true,
           "type": "array"
         },
+        "inhalation_form": {
+          "required": false,
+          "type": "string"
+        },
         "lang": {
+          "required": false,
+          "type": "string"
+        },
+        "ph": {
+          "required": false,
+          "type": "number"
+        },
+        "physical_state": {
+          "required": false,
+          "type": "string"
+        },
+        "product_name": {
+          "required": false,
+          "type": "string"
+        },
+        "product_use": {
           "required": false,
           "type": "string"
         },
@@ -660,10 +696,34 @@
           "required": false,
           "type": "string"
         },
+        "revision_date": {
+          "required": false,
+          "type": "string"
+        },
         "sections": {
           "items_type": "integer",
           "required": false,
           "type": "array"
+        },
+        "supplier_address": {
+          "required": false,
+          "type": "string"
+        },
+        "supplier_name": {
+          "required": false,
+          "type": "string"
+        },
+        "supplier_phone": {
+          "required": false,
+          "type": "string"
+        },
+        "unlisted_remainder_non_hazardous": {
+          "required": false,
+          "type": "boolean"
+        },
+        "viscosity_40c_mm2s": {
+          "required": false,
+          "type": "number"
         }
       },
       "method": "POST",
@@ -848,7 +908,19 @@
           "required": false,
           "type": "number"
         },
+        "reactant_mol": {
+          "required": false,
+          "type": "number"
+        },
         "reaction_enthalpy_kj_kg": {
+          "required": false,
+          "type": "number"
+        },
+        "reaction_enthalpy_kj_mol": {
+          "required": false,
+          "type": "number"
+        },
+        "reaction_mass_kg": {
           "required": false,
           "type": "number"
         },
@@ -1118,10 +1190,10 @@
     }
   ],
   "source": {
-    "api_v2_endpoint_count": 23,
-    "api_v2_sha256": "3e43e4143360e621efb8b8011966e2102b91894f0911bccf8dcca97212b2db79",
-    "backend_commit": "1bb1f43f834cbcf18205253e8e8504db64ecae10",
+    "api_v2_endpoint_count": 28,
+    "api_v2_sha256": "8fe9f179d986675379062c8ddca42b41f4773d4c066c4cb56aed44e1f0073dec",
+    "backend_commit": "80deb88bb9b679f3a89e947820635c4df1b9a627",
     "kept": 22,
-    "refreshed_at": "2026-11-04"
+    "refreshed_at": "2026-12-03"
   }
 }
