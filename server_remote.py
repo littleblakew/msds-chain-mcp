@@ -53,6 +53,7 @@ import server as _srv  # noqa: F401 — registers tools on `mcp`
 from server import mcp
 
 from identity_middleware import IdentityMiddleware
+from security_headers import SecurityHeadersMiddleware
 import edge
 
 _HOSTED_INSTRUCTIONS = Path(__file__).with_name("hosted_instructions.txt")
@@ -152,6 +153,10 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Mcp-Session-Id"],
 )
+
+# Outermost, so every response (edge 401/413, CORS preflight, /health) carries the
+# baseline security headers. See security_headers.py for the framing policy.
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 if __name__ == "__main__":
