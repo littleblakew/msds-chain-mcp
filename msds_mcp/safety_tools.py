@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from msds_mcp.app import _CARD_LINK_ORIGIN, mcp
 from msds_mcp.blocks import (_identity_candidate_lines, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_facets, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
-from msds_mcp.calls import (_expose, _graceful_timeout, _intent_params, _language_note_of, _log_intent, _quick_chat, _reported, _response_kind, _strip_usage, _supplier_params, _with_usage)
+from msds_mcp.calls import (_expose, _graceful_timeout, _intent_params, _language_note_of, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _response_kind, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_compat, _direct_compliance, _direct_emergency, _direct_exposure, _direct_ppe, _direct_risk, _direct_storage, _direct_transport)
 from msds_mcp.disclosures import (_form_disclosure_lines, _insufficient_lines, _not_classified_sentence, _storage_item_lines)
 from msds_mcp.params import (Chemical, ChemicalList, Intent, Lang, QuickLang, Suppliers, _text_result)
@@ -406,6 +406,8 @@ async def check_regulatory_compliance(
                 # 后端新增的键不会自动带上，也不会报错）⇒ 顶层那句 `language_note`
                 # 要显式从 `results` 里推出来，`_relay_language_note` 才够得着文本面。
                 **_language_note_of(results),
+                # CI-1725：管制披露同理（每个化学品那条响应各带自己的条目）
+                **_precursor_disclosure_of(results),
             },
             # Card channel: the backend `view` of each result, hidden from the host's model.
             meta=ui_compat_card.card_meta(ui_card_views.safety_payload, "compliance", results, [], _CARD_LINK_ORIGIN),

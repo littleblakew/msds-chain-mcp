@@ -9,7 +9,7 @@ from typing import Annotated
 import ui_compat_card
 from msds_mcp.app import _CARD_LINK_ORIGIN, API_URL, LANG, mcp
 from msds_mcp.blocks import (_batch_not_analysed, _batch_pair_structured, _batch_truncation_block, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
-from msds_mcp.calls import (_expose, _graceful_timeout, _intent_params, _log_intent, _reported, _strip_usage, _supplier_params, _with_usage)
+from msds_mcp.calls import (_expose, _graceful_timeout, _intent_params, _log_intent, _precursor_disclosure_of, _reported, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_batch, _direct_sds_document, _direct_sds_draft, _direct_validate_sds)
 from msds_mcp.disclosures import _form_disclosure_lines
 from msds_mcp.document_tools import _session_from_batch
@@ -637,6 +637,8 @@ async def get_sds_document(chemical: Chemical, intent: Intent = None) -> CallToo
                 "pdf_url": full_url,
                 "expires_in_seconds": 300,
                 "open_cost_credits": open_cost,
+                # CI-1725：手拼白名单 ⇒ 管制披露要显式带上
+                **_precursor_disclosure_of([data]),
             }
             # CI-1618：卡片只开公开源上的链接；`API_URL` 可以是内网地址，相对路径按公开源补全。
             card_url = f"{_CARD_LINK_ORIGIN}{relative}" if relative.startswith("/") else full_url
@@ -683,6 +685,8 @@ async def get_sds_document(chemical: Chemical, intent: Intent = None) -> CallToo
                 "chemical_name": chem_name,
                 "cas": cas,
                 "message": message,
+                # CI-1725：没有原件也披露：问了就是问了
+                **_precursor_disclosure_of([data]),
             }
             if component_of:
                 structured["component_of_products"] = component_of

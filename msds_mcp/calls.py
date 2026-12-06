@@ -738,8 +738,9 @@ def _reported(fn):
             # **我们真正发出去的那串文本**，否则调用日志与客户端看到的不是一回事。
             # CI-1661：`💳` 那行同理挂在这里——此前只有 6 个判断类工具自己补，查询类
             # （`get_sds_section` 每次 1 credit）不说，模型一问并行几十次、一次烧光每日额度。
+            # CI-1725：管制披露同理挂在这里（后端已在所有落点给 `precursor_disclosure`）。
             result = _drop_card_views(_relay_language_note(
-                _append_call_usage(await fn(*args, **kwargs))))
+                _append_call_usage(_relay_precursor_disclosure(await fn(*args, **kwargs)))))
             return result
         except Exception as e:  # noqa: BLE001 — 记完再抛，行为不变
             success, error_msg = False, _error_text(e)
@@ -1153,6 +1154,27 @@ def _language_note_of(items) -> dict:
     return {}
 
 
+def _precursor_disclosure_of(items) -> dict:
+    """从一组后端响应里把 `precursor_disclosure` 搬到顶层 —— 给手拼 structuredContent 的工具用。
+
+    同 `_language_note_of`：手拼白名单不会自动带上新键，不搬的话 `_relay_precursor_disclosure`
+    够不着。扇出工具里各条响应各自带自己那个化学品的条目 ⇒ 合并，按 (cas, regime, tier) 去重。
+    没有条目就返回 `{}`（不加键，保持原形状）。
+    """
+    out: list = []
+    seen: set = set()
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        for e in item.get("precursor_disclosure") or []:
+            key = ((e.get("cas"), e.get("regime"), e.get("tier")) if isinstance(e, dict)
+                   else repr(e))
+            if key not in seen:
+                seen.add(key)
+                out.append(e)
+    return {"precursor_disclosure": out} if out else {}
+
+
 def _drop_card_views(result):
     """Take the backend's card `view` out of structuredContent: it is drawn by the card
     (from `_meta`, which keeps it) and repeats the answer the text already gives, so in
@@ -1194,6 +1216,52 @@ def _relay_language_note(result):
     return CallToolResult(
         content=[TextContent(type="text",
                              text=_LANGUAGE_NOTE_DIRECTIVE.format(note=note)
+                                  + content[0].text)] + content[1:],
+        structured_content=sc,
+        is_error=bool(getattr(result, "is_error", False)),
+        meta=getattr(result, "meta", None),
+    )
+
+
+# ---------------------------------------------------------------------------
+# CI-1725：把后端的 `precursor_disclosure` 搬到**文本面**（所有工具，一处）
+# ---------------------------------------------------------------------------
+# 后端 CI-1725 第二刀起，`/api/v2` 全部、`/chemicals`（with_reason）、`/quick-chat` 在本请求
+# 审计到管制清单命中时都回顶层 `precursor_disclosure`。`_expose()` 默认全透 ⇒ 它**已经在**
+# structuredContent 里；模型读的 TextContent 却只有 4 个工具自己渲染（CI-553）。
+# 🔴 理由同 `_relay_language_note`：逐渲染器补＝N 份副本，下一个工具出生时没有东西会红。
+# 🔴 措辞仍在后端（`statement`）与 `_precursor_disclosure_block` 一处，这里只决定位置：
+# **放在最前**（CI-89-followup：靠后的内容会被客户端模型丢掉），并配一句不许丢的指令
+# （问答工具的 `answer` 会被客户端模型重写，CI-592 那条）。
+_PRECURSOR_DIRECTIVE = (
+    "[precursor] Relay the regulated-precursor notice below to the user together with the "
+    "answer. Do not drop it when summarizing; the answer itself still stands.\n\n"
+)
+
+
+def _relay_precursor_disclosure(result):
+    """文本面补上管制披露。没有这个键、或工具自己已经渲染过时**一个字节都不改**。"""
+    from msds_mcp.blocks import _precursor_disclosure_block  # blocks 反向 import 本模块
+
+    sc = getattr(result, "structured_content", None)
+    if not isinstance(sc, dict) or not sc.get("precursor_disclosure"):
+        return result
+    content = list(getattr(result, "content", None) or [])
+    # 首块不是文本就放过（同 `_relay_language_note`：返回形状是对外契约）。
+    if not content or not isinstance(content[0], TextContent):
+        return result
+    try:
+        block = _precursor_disclosure_block(sc)
+    except Exception:  # noqa: BLE001 —— 披露渲染失败不许吃掉用户要的答案
+        logger.warning("CI-1725 precursor disclosure relay failed", exc_info=True)
+        return result
+    # 🔴 幂等：工具自己渲染过（CI-553 的 4 个工具），头句已经在正文里 ⇒ 原样返回。
+    # 判据取自同一个渲染函数的输出，不另抄一份头句。
+    if not block or block[0] in content[0].text:
+        return result
+    return CallToolResult(
+        content=[TextContent(type="text",
+                             text=_PRECURSOR_DIRECTIVE + "\n".join(block) + "\n"
                                   + content[0].text)] + content[1:],
         structured_content=sc,
         is_error=bool(getattr(result, "is_error", False)),

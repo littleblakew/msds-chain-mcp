@@ -10,7 +10,7 @@ import ui_compat_card
 from msds_mcp import ui_card_views
 from msds_mcp.app import _CARD_LINK_ORIGIN, API_URL, LANG, TIMEOUT, mcp
 from msds_mcp.blocks import (_no_hazard_basis_block, _pair_sides, _precursor_disclosure_block, _precursor_index, _precursor_pair_note, _query_form_disclosure_block, _unresolved_block)
-from msds_mcp.calls import (_graceful_timeout, _headers, _intent_params, _log_intent, _quick_chat, _reported, _strip_usage, _supplier_params)
+from msds_mcp.calls import (_graceful_timeout, _headers, _intent_params, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _strip_usage, _supplier_params)
 from msds_mcp.direct import (_direct_alternatives, _direct_compat, _direct_online_search, _direct_sds_section, _direct_waste, _format_alternatives)
 from msds_mcp.disclosures import _form_disclosure_lines, _insufficient_lines
 from msds_mcp.params import (Chemical, ChemicalList, Intent, Lang, QuickLang, Suppliers, _normalize_lang, _require_api_key, _text_result)
@@ -214,6 +214,8 @@ async def search_chemical_database(query: Annotated[str, Field(
                         "query": query,
                         "result_count": len(chemicals),
                         "results": struct_results,
+                        # CI-1725：手拼白名单 ⇒ 管制披露要显式带上（`with_reason` 信封才有）
+                        **_precursor_disclosure_of([data]),
                     },
                 )
             return f"Chemical search failed (HTTP {res.status_code}). Try a different name or CAS number."
