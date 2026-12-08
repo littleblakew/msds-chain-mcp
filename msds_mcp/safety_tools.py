@@ -392,11 +392,13 @@ async def check_regulatory_compliance(
                 data = await _direct_compliance(chemical, effective_regions, lang)
             except CreditsExhausted as e:
                 # One backend call (and one charge) per chemical: the ones before this were
-                # paid for and must be delivered. Only when nothing was checked does the
-                # empty-wallet result replace the answer.
-                if not results:
+                # paid for and must be delivered. Only when nothing was charged does the
+                # empty-wallet result replace the answer: an unresolved name before the
+                # 402 can come back unmetered, and then there is nothing to give back.
+                if not _usage_cost:
                     raise
                 exhausted, unchecked = e, list(chemicals[i:])
+                error_msg = "partial:credits_exhausted"
                 break
             _u = data.pop("_usage", None)  # strip internal key from stored per-chemical result
             if _u:

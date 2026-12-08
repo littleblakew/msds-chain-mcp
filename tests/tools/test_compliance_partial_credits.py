@@ -10,6 +10,7 @@ for) may replace the answer with the empty-wallet result.
 | `test_structured_content_lists_unchecked` | drop the `unchecked` key |
 | `test_usage_line_counts_the_paid_calls` | reset or skip the usage tally on the partial path |
 | `test_402_on_first_chemical_is_still_the_empty_wallet_result` | swallow the 402 when nothing was checked |
+| `test_unmetered_results_before_the_402_are_still_the_empty_wallet_result` | decide on `results` being non-empty instead of on a charge |
 | `test_off_origin_upgrade_link_is_replaced` | use the backend `upgrade_url` without `allowed_upgrade_link` |
 
 Async cases use `asyncio.run` (no pytest-asyncio in requirements-dev.txt).
@@ -110,6 +111,23 @@ def test_full_batch_has_no_unchecked_key(monkeypatch):
 def test_402_on_first_chemical_is_still_the_empty_wallet_result(monkeypatch):
     res, calls = _run(monkeypatch, _CHEMS, paid=0)
     assert calls == ["acetone"]
+    assert "NOT run" in _text(res) and res.structured_content is None
+
+
+def test_unmetered_results_before_the_402_are_still_the_empty_wallet_result(monkeypatch):
+    """An unresolved name can come back with no charge; nothing was paid, so nothing to deliver."""
+    calls = []
+
+    async def _fake(chemical, regions, lang=None):
+        calls.append(chemical)
+        if len(calls) == 1:
+            return server._billed_json(_Resp(200, {"chemical": chemical, "cas": None,
+                                                   "region_results": [], "unresolved": True}))
+        return server._billed_json(_Resp(402, {"detail": _DETAIL}))
+
+    monkeypatch.setattr(server, "_direct_compliance", _fake)
+    res = asyncio.run(server.check_regulatory_compliance(chemicals=_CHEMS, regions=["EU"]))
+    assert calls == ["acetone", "methanol"]
     assert "NOT run" in _text(res) and res.structured_content is None
 
 
