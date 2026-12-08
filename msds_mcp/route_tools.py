@@ -461,7 +461,8 @@ async def assess_thermal_hazard(
     `check_chemical_compatibility`), dust explosion, or a substitute for calorimetry and review
     by a process safety specialist.
 
-    Free lookup, no credits.
+    Costs 1 credit when it returns a screening; nothing is charged if the chemical cannot be
+    identified.
 
     Args:
         chemical: Name or CAS (optional)

@@ -34,7 +34,7 @@ On another platform? See [Platform Setup](#platform-setup) below.
 | Tool | Description |
 |------|-------------|
 | **`batch_safety_check`** | One-call report for a chemical list: pairwise compatibility + per-chemical risk warnings |
-| **`check_regulatory_lists`** | Cross-reference a chemical against 23 regulatory watch lists across 8 jurisdictions + 3 international conventions |
+| **`check_regulatory_lists`** | Cross-reference a chemical against 30 regulatory lists across 9 countries and regions + 3 international conventions |
 | **`review_synthesis_route`** | Screen a multi-step synthesis route for incompatibilities within each step and between carried-over residue and the next step; never declares a route safe |
 | **`assess_thermal_hazard`** | Thermal hazard screening: energetic-group and oxygen-balance flags, plus a Stoessel class from process values you supply |
 | **`get_sds_section`** | Retrieve a specific SDS section (1-16) for a chemical |
@@ -45,7 +45,7 @@ On another platform? See [Platform Setup](#platform-setup) below.
 | **`get_waste_disposal`** | Waste classification, container type, and disposal procedures |
 | **`upload_msds_pdf`** | Upload MSDS PDF for AI-powered parsing and data extraction (requires API key) |
 | **`validate_sds`** | Check an SDS you uploaded for contradictions between its own sections, gaps, age and US OSHA HazCom format; every finding quotes the lines it is based on |
-| **`draft_sds_sections`** | Draft Sections 8 and 15 of an SDS for your own mixture from its ingredient list; every line cites its source, and missing ingredients are listed rather than guessed |
+| **`draft_sds_sections`** | Draft sections of an SDS (8 and 15 by default, others on request) for your own mixture from its ingredient list; every line cites its source, and missing ingredients are listed rather than guessed |
 | **`compare_sds_versions`** | Hazard-change diff between two SDS versions (H-code additions/removals + whether they change a verdict) |
 | `check_chemical_compatibility` | Pairwise compatibility for 2+ chemicals |
 | `get_chemical_risk_warnings` | GHS classification, H-codes, signal words, flash point |
@@ -110,8 +110,8 @@ Three routes, any one is enough:
 # 1. Remote server only
 claude mcp add msds-chain --transport http https://mcp.lagentbot.com/mcp
 
-# 2. Plugin from the official Claude plugin marketplace (server + skill)
-/plugin install msds-chain@claude-plugins-official
+# 2. Plugin from the Claude community plugin marketplace (server + skill)
+/plugin install msds-chain@claude-community
 
 # 3. npm shim (registers the same hosted endpoint)
 claude mcp add msds-chain -- npx -y msds-chain-mcp@latest
@@ -196,7 +196,7 @@ Industry-sourced, AI-verified, and cryptographically signed.
 
 - **4,000,000+ chemical records** with multi-language aliases (EN/ZH/JA)
 - **NFPA/GHS classification** for compatibility rules
-- **23 regulatory watch lists** across major jurisdictions (EU, US, CN, JP, KR, CA, AU, SG)
+- **30 regulatory lists** across major jurisdictions (EU, US, CN, JP, KR, CA, AU, SG)
   plus international conventions
 - **Occupational exposure limits** from 5 standards (OSHA PEL, ACGIH TLV, EU IOELV, JP OEL, CN GBZ)
 - **UN transport data** for 16+ common lab chemicals

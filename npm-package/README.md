@@ -47,7 +47,7 @@ Get a free API key at [msdschain.lagentbot.com](https://msdschain.lagentbot.com)
 | `get_exposure_limits` | OEL/TLV/PEL across US, EU, JP, CN, INT |
 | `get_transport_classification` | UN number, hazard class, packing group |
 | `check_regulatory_compliance` | Multi-region compliance status, list-backed for EU, US, CN, JP, CA, AU, SG |
-| `check_regulatory_lists` | Cross-reference a chemical against 23 regulatory watch lists across major jurisdictions |
+| `check_regulatory_lists` | Cross-reference a chemical against 30 regulatory lists across major jurisdictions |
 | `review_synthesis_route` | Screen a multi-step synthesis route for incompatibilities within and between steps |
 | `assess_thermal_hazard` | Thermal hazard screening flags and Stoessel class from user-supplied process values |
 | `get_chemical_alternatives` | Safer substitutes for restricted chemicals |
@@ -59,13 +59,13 @@ Get a free API key at [msdschain.lagentbot.com](https://msdschain.lagentbot.com)
 | `get_audit_report` | Download signed audit report |
 | `upload_msds_pdf` | Upload PDF or URL, extract & parse MSDS |
 | `validate_sds` | Check an uploaded SDS for contradictions, gaps, age and US OSHA format, with quotes |
-| `draft_sds_sections` | Draft SDS Sections 8 and 15 for a mixture, every line sourced |
+| `draft_sds_sections` | Draft SDS sections for a mixture (8 and 15 by default, others on request), every line sourced |
 | `compare_sds_versions` | Hazard-change diff between two SDS versions |
 
 ## Coverage — ChainSDS
 
-- 28,000+ chemicals with multi-language aliases (EN/ZH/JA)
-- 8 regulatory jurisdictions (EU/US/CN/JP/KR/CA/AU/SG) + 3 international conventions
+- 4,000,000+ chemical records with multi-language aliases (EN/ZH/JA)
+- 30 regulatory lists across 9 countries and regions + 3 international conventions
 - 5 exposure limit standards (OSHA/ACGIH/EU/JP/CN)
 - 5 languages (EN/ZH/JA/DE/ID)
 - Version tracking — detects a newer SDS and diffs its hazard classification
@@ -73,7 +73,6 @@ Get a free API key at [msdschain.lagentbot.com](https://msdschain.lagentbot.com)
 ## Links
 
 - [GitHub](https://github.com/littleblakew/msds-chain-mcp) — Full source code (Python MCP server)
-- [Smithery](https://smithery.ai/servers/lagentbot/msds-chain) — Smithery registry listing
 - [Homepage](https://msdschain.lagentbot.com) — Web app & API key management
 
 ## License
