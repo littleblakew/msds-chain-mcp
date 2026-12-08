@@ -7,9 +7,9 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 from typing import Annotated, Literal
 
-from msds_mcp.app import _CARD_LINK_ORIGIN, mcp
+from msds_mcp.app import _CARD_LINK_ORIGIN, _UPGRADE_ORIGIN, _UPGRADE_URL, mcp
 from msds_mcp.blocks import (_identity_candidate_lines, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_facets, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
-from msds_mcp.calls import (_expose, _graceful_timeout, _intent_params, _language_note_of, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _response_kind, _strip_usage, _supplier_params, _with_usage)
+from msds_mcp.calls import (CreditsExhausted, _expose, _graceful_timeout, _intent_params, _language_note_of, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _response_kind, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_compat, _direct_compliance, _direct_emergency, _direct_exposure, _direct_ppe, _direct_risk, _direct_storage, _direct_transport)
 from msds_mcp.disclosures import (_form_disclosure_lines, _insufficient_lines, _not_classified_sentence, _storage_item_lines)
 from msds_mcp.params import (Chemical, ChemicalList, Intent, Lang, QuickLang, Suppliers, _text_result)
@@ -268,6 +268,24 @@ def _format_region_results(region_results: list[dict]) -> list[str]:
     return lines
 
 
+def _unchecked_for_credits_lines(e: CreditsExhausted, unchecked: list[str], total: int) -> list[str]:
+    """Closing block when the credits ran out part-way through a compliance batch: which
+    chemicals were not looked up, the backend's own sentence, and the upgrade link. Says
+    nothing about their status, because nothing was checked for them."""
+    url = ui_compat_card.allowed_upgrade_link(e.upgrade_url, _UPGRADE_ORIGIN) or _UPGRADE_URL
+    link = ui_compat_card.with_source_params(url, "text", "check_regulatory_compliance")
+    return [
+        f"### ⚠️ Not checked: {len(unchecked)} of {total} chemicals",
+        f"Credits ran out after {total - len(unchecked)} of {total}. These were NOT looked "
+        f"up, so this answer says nothing about their regulatory status: {', '.join(unchecked)}.",
+        f"{e}",
+        f"Give the user this link to upgrade or top up: {link}",
+        "Tell the user which chemicals were not checked. Do not retry them until the user has "
+        "upgraded or the free credits have reset.",
+        "",
+    ]
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Check Regulatory Compliance", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False, meta=ui_compat_card.tool_meta())
 @_graceful_timeout
 @_reported
@@ -367,8 +385,21 @@ async def check_regulatory_compliance(
         _usage_bal = None
         _usage_reason = ""
         _saw_usage = False
-        for chemical in chemicals:
-            data = await _direct_compliance(chemical, effective_regions, lang)
+        unchecked: list[str] = []
+        exhausted: CreditsExhausted | None = None
+        for i, chemical in enumerate(chemicals):
+            try:
+                data = await _direct_compliance(chemical, effective_regions, lang)
+            except CreditsExhausted as e:
+                # One backend call (and one charge) per chemical: the ones before this were
+                # paid for and must be delivered. Only when nothing was charged does the
+                # empty-wallet result replace the answer: an unresolved name before the
+                # 402 can come back unmetered, and then there is nothing to give back.
+                if not _usage_cost:
+                    raise
+                exhausted, unchecked = e, list(chemicals[i:])
+                error_msg = "partial:credits_exhausted"
+                break
             _u = data.pop("_usage", None)  # strip internal key from stored per-chemical result
             if _u:
                 _saw_usage = True
@@ -390,6 +421,8 @@ async def check_regulatory_compliance(
             lines.append(f"- **Overall compliance level:** {data.get('summary_level', 'unknown')}")
             lines.extend(_format_region_results(data.get("region_results", [])))
             lines.append("")
+        if exhausted is not None:
+            lines.extend(_unchecked_for_credits_lines(exhausted, unchecked, len(chemicals)))
         # 🔴 CI-904：判据是「**这轮有没有被计量**」，不是「余额拿到没有」。
         # 原来写 `if _usage_bal is not None`——余额 header 缺失时（现在是 `None`）
         # 会把**整条用量行吞掉**，而那次调用其实是扣了钱的。
@@ -402,6 +435,9 @@ async def check_regulatory_compliance(
                 "regions": effective_regions,
                 "regions_defaulted": not regions,
                 "results": results,
+                # CI-1755: chemicals not looked up because the credits ran out mid-call.
+                **({"unchecked": unchecked, "unchecked_reason": "credits_exhausted"}
+                   if unchecked else {}),
                 # CI-1133：本工具的 structuredContent 是**手拼白名单**（CI-342 记过：
                 # 后端新增的键不会自动带上，也不会报错）⇒ 顶层那句 `language_note`
                 # 要显式从 `results` 里推出来，`_relay_language_note` 才够得着文本面。
