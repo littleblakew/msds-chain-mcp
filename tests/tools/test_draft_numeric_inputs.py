@@ -6,7 +6,9 @@ echoed, not parsed. These guards cover four properties:
 | guard | smallest change that turns it red |
 |---|---|
 | `test_old_call_reaches_backend_unchanged` | dump the ingredient with plain `model_dump()` (three nulls appear) |
-| `test_wrong_types_never_reach_the_backend` | drop `strict=True` from a numeric field, or `StrictBool` -> `bool` |
+| `test_numeric_and_mixture_fields_are_forwarded` | stop passing `mixture=` to `_direct_sds_draft` |
+| `test_wrong_concentration_never_reaches_the_backend` | drop `strict=True` from `_PCT_ABOVE_0`, or a check in `_one_numeric_form` |
+| `test_wrong_types_never_reach_the_backend` | `StrictBool` -> `bool`, or drop `strict=True` from `ph` |
 | `test_mixture_cannot_override_request_keys` | add `"lang"` to `_SDS_MIXTURE_FIELDS` |
 | `test_values_are_not_logged` | log `mixture.model_dump()` instead of its field names |
 
@@ -41,11 +43,20 @@ def seen(monkeypatch):
     set_caller_credential(None)
 
 
-def _call(args: dict) -> None:
+def _call(args: dict) -> str | None:
+    """The error text if the call was rejected, else None."""
     try:
         asyncio.run(_s.mcp.call_tool("draft_sds_sections", {"region": "EU", **args}))
-    except Exception:
-        pass        # validation errors and backend errors look the same to the caller
+    except Exception as exc:
+        return str(exc)
+    return None
+
+
+def _rejected_by_validation(seen, args) -> None:
+    err = _call(args)
+    assert seen == [], f"accepted {args!r}"
+    # Not just "failed before the backend": the argument validation is what said no.
+    assert err and "validation error" in err.lower(), err
 
 
 def test_old_call_reaches_backend_unchanged(seen):
@@ -80,8 +91,10 @@ def test_numeric_and_mixture_fields_are_forwarded(seen):
     {"concentration_min_pct": "5", "concentration_max_pct": 10},
 ])
 def test_wrong_concentration_never_reaches_the_backend(seen, ingredient):
-    _call({"ingredients": [{"chemical": "a", **ingredient}]})
-    assert seen == [], f"accepted {ingredient!r}"
+    _call({"ingredients": [{"chemical": "a", "concentration_pct": 1}]})
+    assert len(seen) == 1, "control: the same call with a valid value must reach the backend"
+    seen.clear()
+    _rejected_by_validation(seen, {"ingredients": [{"chemical": "a", **ingredient}]})
 
 
 @pytest.mark.parametrize("mixture", [
@@ -95,8 +108,7 @@ def test_wrong_concentration_never_reaches_the_backend(seen, ingredient):
     {"physical_state": "paste"},
 ])
 def test_wrong_types_never_reach_the_backend(seen, mixture):
-    _call({"ingredients": [{"chemical": "a"}], "mixture": mixture})
-    assert seen == [], f"accepted {mixture!r}"
+    _rejected_by_validation(seen, {"ingredients": [{"chemical": "a"}], "mixture": mixture})
 
 
 def test_mixture_cannot_override_request_keys(monkeypatch):

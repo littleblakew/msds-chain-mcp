@@ -482,9 +482,9 @@ async def draft_sds_sections(
             product=(SdsProductInfo.model_validate(product).model_dump(exclude_none=True)
                      if product is not None else None),
             **({"mixture": mix} if mix else {}))
-        # Free: the backend registers `draft_sds_sections` as `_free()` in its MCP
-        # billing table, so no credits line (same shape as the lookup tools). If that
-        # ever gets a price, this tool must start rendering usage like the value tools.
+        # The backend's direct endpoint meters this call (`select_meter`), whatever its
+        # MCP billing table says; `_reported` appends the credits line, as for every
+        # metered tool. Pricing belongs to the backend, not to this file.
         return CallToolResult(
             content=[TextContent(type="text", text=_format_sds_draft(data, lang, sections))],
             structured_content=_strip_usage(data),
@@ -496,7 +496,9 @@ async def draft_sds_sections(
         # as for every tool (`_reported`), and it echoes concentrations and Section 1.
         def fields(obj) -> list[str]:
             d = obj.model_dump() if isinstance(obj, BaseModel) else obj if isinstance(obj, dict) else {}
-            return sorted(k for k, v in d.items() if v is not None and v != "")
+            # Same "given" test as the request: blank strings are dropped there too.
+            return sorted(k for k, v in d.items()
+                          if v is not None and not (isinstance(v, str) and not v.strip()))
         given, mix_given = fields(product), fields(mixture)
         numeric = sum(1 for i in ingredients if any(
             (i.get(k) if isinstance(i, dict) else getattr(i, k, None)) is not None
