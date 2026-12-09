@@ -3,8 +3,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
-from pydantic import BaseModel, Field
-from typing import Annotated
+from pydantic import BaseModel, Field, StrictBool, model_validator
+from typing import Annotated, Literal
 
 import ui_compat_card
 from msds_mcp.app import _CARD_LINK_ORIGIN, API_URL, LANG, mcp
@@ -336,12 +336,60 @@ async def check_regulatory_lists(chemical: Chemical, lang: Lang = None, intent: 
                     success=success, error_message=error_msg)
 
 
+_PCT_ABOVE_0 = Annotated[float | None, Field(strict=True, gt=0, le=100)]
+_PCT_FROM_0 = Annotated[float | None, Field(strict=True, ge=0, le=100)]
+# Numeric fields only travel when given: an ingredient without them must reach the
+# backend exactly as before (`concentration` keeps its explicit null).
+_SDS_NUMERIC_CONCENTRATION = ("concentration_pct", "concentration_min_pct", "concentration_max_pct")
+
+
 class SdsIngredient(BaseModel):
     chemical: str = Field(description='Ingredient name or CAS number, e.g. "acetone" or "67-64-1".')
     concentration: str | None = Field(
         default=None,
         description='Optional, as the user wrote it (e.g. "60%", "1-5 % w/w"). Echoed next '
-                    'to the drafted line; never parsed or checked.')
+                    'to the drafted line; not used to calculate Section 2.')
+    concentration_pct: _PCT_ABOVE_0 = Field(
+        default=None,
+        description="Exact concentration, % w/w, as a number. Section 2 (hazard "
+                    "classification) is calculated only from these numeric fields. Give "
+                    "either this or the min/max range, never both; only numbers the user "
+                    "stated, never estimated.")
+    concentration_min_pct: _PCT_FROM_0 = Field(
+        default=None, description="Lower end of a stated range, % w/w (with concentration_max_pct).")
+    concentration_max_pct: _PCT_ABOVE_0 = Field(
+        default=None, description="Upper end of a stated range, % w/w (with concentration_min_pct).")
+
+    @model_validator(mode="after")
+    def _one_numeric_form(self):
+        # Same rule the backend applies when it calculates; checked here too, because
+        # for a Section 8 / 15-only draft the backend drops a bad value silently.
+        exact, lo, hi = self.concentration_pct, self.concentration_min_pct, self.concentration_max_pct
+        if exact is not None and (lo is not None or hi is not None):
+            raise ValueError("give either concentration_pct or a min/max range, not both")
+        if (lo is None) != (hi is None):
+            raise ValueError("a range needs both concentration_min_pct and concentration_max_pct")
+        if lo is not None and lo > hi:
+            raise ValueError("concentration_min_pct must not exceed concentration_max_pct")
+        return self
+
+    def payload(self) -> dict:
+        out = self.model_dump()
+        return {k: v for k, v in out.items() if v is not None or k not in _SDS_NUMERIC_CONCENTRATION}
+
+
+class SdsMixtureInfo(BaseModel):
+    """Whole-mixture inputs to the Section 2 calculation. Only what the user stated:
+    a wrong type is rejected, never coerced."""
+    physical_state: Literal["gas", "liquid", "solid"] | None = None
+    unlisted_remainder_non_hazardous: StrictBool | None = Field(
+        default=None,
+        description="True only if the user confirms the ingredients not listed are not "
+                    "hazardous. Leave it out otherwise.")
+    ph: Annotated[float | None, Field(strict=True, ge=0, le=14)] = Field(
+        default=None, description="Measured pH of the mixture.")
+    viscosity_40c_mm2s: Annotated[float | None, Field(strict=True, gt=0, le=1e6)] = Field(
+        default=None, description="Kinematic viscosity at 40 °C, mm²/s.")
 
 
 class SdsProductInfo(BaseModel):
@@ -372,6 +420,9 @@ async def draft_sds_sections(
     product: Annotated[SdsProductInfo | None, Field(
         description="The user's own product details for Sections 1 and 16. Pass only what "
                     "the user gave; never invent a name, supplier or phone number.")] = None,
+    mixture: Annotated[SdsMixtureInfo | None, Field(
+        description="Whole-mixture inputs for Section 2. Pass only what the user "
+                    "stated.")] = None,
     lang: Lang = None,
     intent: Intent = None,
 ) -> CallToolResult:
@@ -423,11 +474,14 @@ async def draft_sds_sections(
                 "Get a free API key at https://msdschain.lagentbot.com (API Keys tab) "
                 "and set it via MSDS_API_KEY or gateway authentication."
             )
+        mix = (SdsMixtureInfo.model_validate(mixture).model_dump(exclude_none=True)
+               if mixture is not None else {})
         data = await _direct_sds_draft(
-            [SdsIngredient.model_validate(i).model_dump() for i in ingredients],
+            [SdsIngredient.model_validate(i).payload() for i in ingredients],
             sections, region, lang=lang,
             product=(SdsProductInfo.model_validate(product).model_dump(exclude_none=True)
-                     if product is not None else None))
+                     if product is not None else None),
+            **({"mixture": mix} if mix else {}))
         # Free: the backend registers `draft_sds_sections` as `_free()` in its MCP
         # billing table, so no credits line (same shape as the lookup tools). If that
         # ever gets a price, this tool must start rendering usage like the value tools.
@@ -437,14 +491,22 @@ async def draft_sds_sections(
         )
     finally:
         # Hand-written payload (redaction decision): ingredient names and the
-        # requested scope, never the concentrations; of `product` only which fields
-        # were given, never their values. The rendered response is logged as for every
-        # tool (`_reported`), and it echoes concentrations and the Section 1 fields.
-        given = sorted(k for k, v in (product.model_dump() if isinstance(product, BaseModel)
-                                      else product or {}).items() if v)
+        # requested scope, never the concentrations; of `product` and `mixture` only
+        # which fields were given, never their values. The rendered response is logged
+        # as for every tool (`_reported`), and it echoes concentrations and Section 1.
+        def fields(obj) -> list[str]:
+            d = obj.model_dump() if isinstance(obj, BaseModel) else obj if isinstance(obj, dict) else {}
+            return sorted(k for k, v in d.items() if v is not None and v != "")
+        given, mix_given = fields(product), fields(mixture)
+        numeric = sum(1 for i in ingredients if any(
+            (i.get(k) if isinstance(i, dict) else getattr(i, k, None)) is not None
+            for k in _SDS_NUMERIC_CONCENTRATION))
         _log_intent("draft_sds_sections", names,
                     _intent_params({"ingredients": names, "sections": sections, "region": region,
-                                    **({"product_fields": given} if given else {})}, intent),
+                                    **({"product_fields": given} if given else {}),
+                                    **({"mixture_fields": mix_given} if mix_given else {}),
+                                    **({"numeric_concentrations": numeric} if numeric else {})},
+                                   intent),
                     success=success, error_message=error_msg)
 
 

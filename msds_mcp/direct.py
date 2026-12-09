@@ -106,17 +106,20 @@ async def _direct_storage(chemicals: list[str], lang: str | None = None,
 
 _SDS_PRODUCT_FIELDS = ("product_name", "product_use", "supplier_name", "supplier_address",
                        "supplier_phone", "emergency_phone", "revision_date")
+_SDS_MIXTURE_FIELDS = ("physical_state", "unlisted_remainder_non_hazardous", "ph",
+                       "viscosity_40c_mm2s")
 
 
 async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
                            region: str | None, lang: str | None = None,
-                           product: dict | None = None) -> dict:
+                           product: dict | None = None, mixture: dict | None = None) -> dict:
     """POST /api/v2/sds-draft — direct, no LLM (CI-1138; Sections 1-16 since CI-1700).
 
     Takes a list, so it sits on the multi-component budget: 30 ingredients (the
     backend cap) measured ~8s on Prod.
-    `product` holds the Section 1 / 16 fields; the backend takes them flat, beside
-    `ingredients`, and only fields that were actually given are sent.
+    `product` holds the Section 1 / 16 fields and `mixture` the Section 2 inputs; the
+    backend takes both flat, beside `ingredients`, and only fields that were actually
+    given are sent.
     """
     payload: dict = {"ingredients": ingredients,
                      "lang": _normalize_catalog_lang(lang or LANG)}
@@ -124,6 +127,9 @@ async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
         v = (product or {}).get(k)
         if isinstance(v, str) and v.strip():
             payload[k] = v.strip()
+    for k in _SDS_MIXTURE_FIELDS:      # same whitelist rule; values already type-checked
+        if (v := (mixture or {}).get(k)) is not None:
+            payload[k] = v
     if sections:
         payload["sections"] = sections
     if region and region.strip():
