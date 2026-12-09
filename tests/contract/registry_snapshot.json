@@ -1846,14 +1846,126 @@
          }
         ],
         "default": null,
-        "description": "Optional, as the user wrote it (e.g. \"60%\", \"1-5 % w/w\"). Echoed next to the drafted line; never parsed or checked.",
+        "description": "Optional, as the user wrote it (e.g. \"60%\", \"1-5 % w/w\"). Echoed next to the drafted line; not used to calculate Section 2.",
         "title": "Concentration"
+       },
+       "concentration_max_pct": {
+        "anyOf": [
+         {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Upper end of a stated range, % w/w (with concentration_min_pct).",
+        "title": "Concentration Max Pct"
+       },
+       "concentration_min_pct": {
+        "anyOf": [
+         {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Lower end of a stated range, % w/w (with concentration_max_pct).",
+        "title": "Concentration Min Pct"
+       },
+       "concentration_pct": {
+        "anyOf": [
+         {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Exact concentration, % w/w, as a number. Section 2 (hazard classification) is calculated only from these numeric fields. Give either this or the min/max range, never both; only numbers the user stated, never estimated.",
+        "title": "Concentration Pct"
        }
       },
       "required": [
        "chemical"
       ],
       "title": "SdsIngredient",
+      "type": "object"
+     },
+     "SdsMixtureInfo": {
+      "description": "Whole-mixture inputs to the Section 2 calculation. Only what the user stated:\na wrong type is rejected, never coerced.",
+      "properties": {
+       "ph": {
+        "anyOf": [
+         {
+          "maximum": 14,
+          "minimum": 0,
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Measured pH of the mixture.",
+        "title": "Ph"
+       },
+       "physical_state": {
+        "anyOf": [
+         {
+          "enum": [
+           "gas",
+           "liquid",
+           "solid"
+          ],
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Physical State"
+       },
+       "unlisted_remainder_non_hazardous": {
+        "anyOf": [
+         {
+          "type": "boolean"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "True only if the user confirms the ingredients not listed are not hazardous. Leave it out otherwise.",
+        "title": "Unlisted Remainder Non Hazardous"
+       },
+       "viscosity_40c_mm2s": {
+        "anyOf": [
+         {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000.0,
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "description": "Kinematic viscosity at 40 °C, mm²/s.",
+        "title": "Viscosity 40C Mm2S"
+       }
+      },
+      "title": "SdsMixtureInfo",
       "type": "object"
      },
      "SdsProductInfo": {
@@ -1991,6 +2103,18 @@
       "default": null,
       "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
       "title": "Lang"
+     },
+     "mixture": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/SdsMixtureInfo"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "Whole-mixture inputs for Section 2. Pass only what the user stated."
      },
      "product": {
       "anyOf": [
