@@ -555,6 +555,11 @@ async def get_chemical_alternatives(
                     success=success, error_message=error_msg)
 
 
+# 发给 quick-chat 的正文上限；日志里记的原文截在同一处（CI-1777：记下的就是模型看到的那段），
+# 原始长度另记在 `protocol_text_length`，仍分得出超长输入（CI-578）。
+_PROTOCOL_SEND_CAP = 4000
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Validate Protocol Chemicals", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
 @_reported
 async def validate_protocol_chemicals(
@@ -568,21 +573,24 @@ async def validate_protocol_chemicals(
     """
     Extract and validate chemical names from a protocol or experiment description.
 
-    Parses free-text or code (e.g., Opentrons Python protocol, lab notebook entry,
-    SOP paragraph) to identify all mentioned chemicals, then checks each against
-    the MSDS Chain database.
-
-    Returns a structured list with: chemical name as mentioned, canonical name,
-    CAS number (if found), and whether full safety data is available.
-
     Use this as the FIRST step before calling batch_safety_check or
     check_chemical_compatibility — it saves the user from manually listing chemicals.
+    If the user asks whether a multi-step procedure is safe to run (what meets what across
+    steps, what carries over), call `review_synthesis_route` with the steps instead: this
+    tool only finds the names and whether we have data for them.
 
     A protocol routinely names more chemicals than one turn checks. The result carries an
     `unchecked` list of the ones this turn did NOT look up. When it is non-empty you MUST
     report those chemicals as "not checked" before any conclusion, and you MUST NOT say
     or imply that we lack data or a record for them — nothing was looked up. Tell the
     user to re-send them separately or in smaller batches.
+
+    Reference:
+
+    Parses free-text or code (e.g., Opentrons Python protocol, lab notebook entry,
+    SOP paragraph) to identify all mentioned chemicals, then checks each against
+    the MSDS Chain database. Returns a structured list with: chemical name as mentioned,
+    canonical name, CAS number (if found), and whether full safety data is available.
 
     Args:
         protocol_text: Any text containing chemical names — can be a Python script,
@@ -596,8 +604,8 @@ async def validate_protocol_chemicals(
         # CI-578: 截断结果放进新变量 —— 就地覆盖 `protocol_text` 会让 `finally` 里记的
         # `protocol_text_length` 对所有超长输入恒等于 4015，分不出 4.5k 和 200k。
         sent_text = protocol_text
-        if len(protocol_text) > 4000:
-            sent_text = protocol_text[:4000] + "\n[...truncated]"
+        if len(protocol_text) > _PROTOCOL_SEND_CAP:
+            sent_text = protocol_text[:_PROTOCOL_SEND_CAP] + "\n[...truncated]"
 
         message = (
             "Extract ALL chemical names, reagents, and solvents from the following "
@@ -616,7 +624,8 @@ async def validate_protocol_chemicals(
         return _quick_result(data)
     finally:
         _log_intent("validate_protocol_chemicals", _chemicals_from_response(data),
-                        _json.dumps({"protocol_text_length": len(protocol_text)}),
+                        _json.dumps({"protocol_text": protocol_text[:_PROTOCOL_SEND_CAP],
+                                     "protocol_text_length": len(protocol_text)}),
                     success=success, error_message=error_msg)
 
 
@@ -850,6 +859,9 @@ async def check_mixing_order(
 
     Use this when reviewing liquid transfer steps in an Opentrons protocol or
     any manual procedure involving sequential addition of reagents.
+
+    It answers the addition order for ONE pair. To screen every pair within and across the
+    steps of a multi-step procedure, use `review_synthesis_route` (which does not judge order).
 
     Args:
         chemical_a: First chemical name or CAS number

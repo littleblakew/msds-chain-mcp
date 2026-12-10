@@ -280,7 +280,8 @@ async def review_synthesis_route(
         ), data)
     finally:
         _log_intent("review_synthesis_route", flat,
-                    _intent_params({"steps": len(payload), "chemicals": flat}, intent),
+                    # `route` 是逐步原样（CI-1777）：`chemicals` 那份扁平清单丢了步与步的对应和 carryover。
+                    _intent_params({"steps": len(payload), "chemicals": flat, "route": payload}, intent),
                     success=success, error_message=error_msg)
 
 
