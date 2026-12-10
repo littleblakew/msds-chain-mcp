@@ -290,3 +290,41 @@ def test_protocol_length_logged_is_the_real_input_length(logged, monkeypatch):
     params = json.loads(logged[-1]["input_params"])
     assert params["protocol_text_length"] == 200_000, (
         f"记下的是截断后的长度，不是调用方真的发了多少：{params}")
+
+
+def test_protocol_text_itself_is_logged_capped_at_the_send_limit(logged, monkeypatch):
+    """CI-1777：原文要落库，截在发给 quick-chat 的同一上限；原始长度仍单独记。"""
+    import asyncio
+    import json
+    import server as _s
+
+    async def fake(*a, **kw):
+        return {"answer": "ok", "chemicals": []}
+
+    monkeypatch.setattr(_s, "_quick_chat", fake)
+    asyncio.run(_s.validate_protocol_chemicals(protocol_text="Add 5 mL HCl. " + "y" * 9000))
+
+    params = json.loads(logged[-1]["input_params"])
+    assert params["protocol_text"].startswith("Add 5 mL HCl. "), params.keys()
+    assert len(params["protocol_text"]) == 4000
+    assert params["protocol_text_length"] == 14 + 9000
+
+
+def test_route_review_logs_each_step_not_only_the_flat_list(logged, monkeypatch):
+    """CI-1777：扁平清单丢了步与步的对应和 carryover ⇒ 逐步原样另记在 `route`。"""
+    import asyncio
+    import json
+    import server as _s
+
+    async def fake(s, lang=None, include_handling=False):
+        return {"overall_status": "no_known_incompatibility_among_checked", "steps": [],
+                "transitions": [], "assumptions": [], "unresolved": []}
+
+    monkeypatch.setattr(_s, "_direct_route_review", fake)
+    steps = [{"label": "Step 1", "chemicals": ["acetone", "NaOH"]},
+             {"chemicals": ["HCl"], "carryover": []}]
+    asyncio.run(_s.review_synthesis_route(steps=steps))
+
+    params = json.loads(logged[-1]["input_params"])
+    assert params["route"] == steps, params
+    assert params["steps"] == 2 and params["chemicals"] == ["acetone", "NaOH", "HCl"]

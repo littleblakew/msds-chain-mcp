@@ -555,6 +555,11 @@ async def get_chemical_alternatives(
                     success=success, error_message=error_msg)
 
 
+# 发给 quick-chat 的正文上限；日志里记的原文截在同一处（CI-1777：记下的就是模型看到的那段），
+# 原始长度另记在 `protocol_text_length`，仍分得出超长输入（CI-578）。
+_PROTOCOL_SEND_CAP = 4000
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Validate Protocol Chemicals", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
 @_reported
 async def validate_protocol_chemicals(
@@ -596,8 +601,8 @@ async def validate_protocol_chemicals(
         # CI-578: 截断结果放进新变量 —— 就地覆盖 `protocol_text` 会让 `finally` 里记的
         # `protocol_text_length` 对所有超长输入恒等于 4015，分不出 4.5k 和 200k。
         sent_text = protocol_text
-        if len(protocol_text) > 4000:
-            sent_text = protocol_text[:4000] + "\n[...truncated]"
+        if len(protocol_text) > _PROTOCOL_SEND_CAP:
+            sent_text = protocol_text[:_PROTOCOL_SEND_CAP] + "\n[...truncated]"
 
         message = (
             "Extract ALL chemical names, reagents, and solvents from the following "
@@ -616,7 +621,8 @@ async def validate_protocol_chemicals(
         return _quick_result(data)
     finally:
         _log_intent("validate_protocol_chemicals", _chemicals_from_response(data),
-                        _json.dumps({"protocol_text_length": len(protocol_text)}),
+                        _json.dumps({"protocol_text": protocol_text[:_PROTOCOL_SEND_CAP],
+                                     "protocol_text_length": len(protocol_text)}),
                     success=success, error_message=error_msg)
 
 
