@@ -10,7 +10,7 @@ import ui_compat_card
 from msds_mcp import ui_card_views
 from msds_mcp.app import _CARD_LINK_ORIGIN, API_URL, LANG, TIMEOUT, mcp
 from msds_mcp.blocks import (_no_hazard_basis_block, _pair_sides, _precursor_disclosure_block, _precursor_index, _precursor_pair_note, _query_form_disclosure_block, _unresolved_block)
-from msds_mcp.calls import (_graceful_timeout, _headers, _intent_params, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _strip_usage, _supplier_params)
+from msds_mcp.calls import (_billed_json, _graceful_timeout, _headers, _intent_params, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _strip_usage, _supplier_params)
 from msds_mcp.direct import (_direct_alternatives, _direct_compat, _direct_online_search, _direct_sds_section, _direct_waste, _format_alternatives)
 from msds_mcp.disclosures import _form_disclosure_lines, _insufficient_lines
 from msds_mcp.params import (Chemical, ChemicalList, Intent, Lang, QuickLang, Suppliers, _normalize_lang, _require_api_key, _text_result)
@@ -26,6 +26,7 @@ from msds_mcp.render import _chemicals_from_response, _quick_result
 # 判定面那条路本来是对的 ⇒ 错不在检索，在描述。
 # **别把「返回 canonical CAS」这类说法加回来**；要给身份就指向判定工具。
 @mcp.tool(annotations=ToolAnnotations(title="Search Chemical Database", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
+@_graceful_timeout
 @_reported
 async def search_chemical_database(query: Annotated[str, Field(
     description='A single chemical name, synonym, or CAS number, e.g. "methanol", '
@@ -218,6 +219,14 @@ async def search_chemical_database(query: Annotated[str, Field(
                         **_precursor_disclosure_of([data]),
                     },
                 )
+            success, error_msg = False, f"http_{res.status_code}"
+            if res.status_code == 402:
+                # An empty wallet is not a bad query: "try a different name" would send the
+                # model into more calls that cannot run. `_billed_json` raises the shared
+                # CreditsExhausted (upgrade link, reset time, card), and `_reported` logs it
+                # as a failure.
+                error_msg = "credits_exhausted"
+                _billed_json(res)
             return f"Chemical search failed (HTTP {res.status_code}). Try a different name or CAS number."
     finally:
         _log_intent("search_chemical_database", [query],
