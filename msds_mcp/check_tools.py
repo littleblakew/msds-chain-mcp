@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 import ui_compat_card
 from msds_mcp.app import _CARD_LINK_ORIGIN, API_URL, LANG, mcp
 from msds_mcp.blocks import (_batch_not_analysed, _batch_pair_structured, _batch_truncation_block, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
-from msds_mcp.calls import (_expose, _graceful_timeout, _intent_params, _log_intent, _precursor_disclosure_of, _reported, _strip_usage, _supplier_params, _with_usage)
+from msds_mcp.calls import (ToolReason, _expose, _graceful_timeout, _intent_params, _log_intent, _precursor_disclosure_of, _reported, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_batch, _direct_sds_document, _direct_sds_draft, _direct_validate_sds)
 from msds_mcp.disclosures import _form_disclosure_lines
 from msds_mcp.document_tools import _session_from_batch
@@ -17,6 +17,7 @@ from msds_mcp.params import (Chemical, Intent, Lang, Suppliers, _normalize_catal
 from msds_mcp.regulatory_lists import _direct_regulatory_lists, _format_regulatory_lists
 from msds_mcp.render import (_REFERENCE_SHEET, _doc_link_lookup, _format_sds_documents, _inline_sds, _pair_basis_label, _traceability_label)
 from msds_mcp.sds_authoring import _SDS_QUALITY_STRINGS, _format_sds_draft, _format_sds_quality
+from msds_mcp.sds_draft_full import _SDS_FULL_STRINGS
 
 
 # 与后端 batch-safety 的分析上限同值：超过它后端只算前 N 个，所以在这里拒收，别先收下再截断。
@@ -409,8 +410,9 @@ class SdsProductInfo(BaseModel):
 @_graceful_timeout
 @_reported
 async def draft_sds_sections(
-    ingredients: Annotated[list[SdsIngredient], Field(
-        description="The formulation's ingredients, 1-30 items.")],
+    ingredients: Annotated[list[SdsIngredient] | None, Field(
+        description="The formulation's ingredients, 1-30 items. Omit when converting an "
+                    "uploaded SDS (`source_session_id` + `source_msds_id`).")] = None,
     region: Annotated[str | None, Field(
         description='Jurisdiction for Section 15, e.g. "EU", "US", "TW", "KR". Required '
                     'whenever Section 15 is drafted (the default). Ask the user; there is '
@@ -423,12 +425,21 @@ async def draft_sds_sections(
     mixture: Annotated[SdsMixtureInfo | None, Field(
         description="Whole-mixture inputs for Section 2. Pass only what the user "
                     "stated.")] = None,
+    source_session_id: Annotated[str | None, Field(
+        description="To convert an SDS the user uploaded: the `session_id` that "
+                    "`upload_msds_pdf` returned. Give it with `source_msds_id`.",
+        max_length=64)] = None,
+    source_msds_id: Annotated[int | None, Field(
+        description="To convert an SDS the user uploaded: the `msds_id` printed next to it "
+                    "by `upload_msds_pdf`. Give it with `source_session_id`.",
+        ge=1, le=2**31 - 1)] = None,
     lang: Lang = None,
     intent: Intent = None,
 ) -> CallToolResult:
     """
-    Draft sections of an SDS for the user's OWN mixture, from its ingredient list. No LLM:
-    every section states its basis and every quoted line carries its source.
+    Draft sections of an SDS for the user's OWN mixture, from its ingredient list, or
+    convert an SDS the user uploaded to the jurisdiction in `region`. No LLM: every
+    section states its basis and every quoted line carries its source.
 
     How to present (do not violate):
     - Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; a qualified
@@ -455,6 +466,10 @@ async def draft_sds_sections(
       cannot be derived from its ingredients; the result lists the fields to fill in.
     - Section 2 (hazard classification) may come back not drafted, with the reason.
     - Section 16: fixed text and the draft disclaimer.
+    - Converting an upload: give `source_session_id` + `source_msds_id` instead of
+      `ingredients`. The composition comes from that SDS; Sections 4-14 are copied from
+      it (8 and 14 to be reviewed for the target); Sections 2, 3, 15 are redone for
+      `region`. Show `changes` (per section: what changed and why) in full.
     - Show `truncation_note` / `exposure_limits_note` next to the block they belong to:
       users copy one block at a time.
     """
@@ -462,8 +477,10 @@ async def draft_sds_sections(
     success = True
     # Plain dicts too: the SDK hands us models, direct Python callers (tests, scripts)
     # hand us dicts — and the `finally` below must not be the thing that crashes.
+    rows = ingredients or []
     names = [(i.get("chemical") if isinstance(i, dict) else i.chemical) or ""
-             for i in ingredients]
+             for i in rows]
+    converting = source_session_id is not None or source_msds_id is not None
     try:
         # Same credential rule as check_regulatory_lists: the anonymous tenant path
         # does not return the same list set (CI-506), so §15 would silently differ.
@@ -474,14 +491,29 @@ async def draft_sds_sections(
                 "Get a free API key at https://msdschain.lagentbot.com (API Keys tab) "
                 "and set it via MSDS_API_KEY or gateway authentication."
             )
+        # Same rules as the backend, said before a metered call is made.
+        if converting and not (source_session_id and source_session_id.strip() and source_msds_id):
+            success, error_msg = False, "source_incomplete"
+            raise ToolReason("Give both source_session_id and source_msds_id (from upload_msds_pdf) "
+                             "to convert an uploaded SDS.")
+        if converting == bool(rows):
+            success, error_msg = False, "source_or_ingredients"
+            raise ToolReason("Give either ingredients, or source_session_id + source_msds_id "
+                             "to convert an uploaded SDS, not both.")
         mix = (SdsMixtureInfo.model_validate(mixture).model_dump(exclude_none=True)
                if mixture is not None else {})
         data = await _direct_sds_draft(
-            [SdsIngredient.model_validate(i).payload() for i in ingredients],
+            [SdsIngredient.model_validate(i).payload() for i in rows],
             sections, region, lang=lang,
             product=(SdsProductInfo.model_validate(product).model_dump(exclude_none=True)
                      if product is not None else None),
-            **({"mixture": mix} if mix else {}))
+            **({"mixture": mix} if mix else {}),
+            **({"source": {"source_session_id": source_session_id.strip(),
+                           "source_msds_id": source_msds_id}} if converting else {}))
+        if data is None:            # conversion only: not in that session, or not the caller's
+            success, error_msg = False, "not_found"
+            lg = _normalize_catalog_lang(lang or LANG)
+            return _text_result(_SDS_FULL_STRINGS.get(lg, _SDS_FULL_STRINGS["en"])["not_found"])
         # The backend's direct endpoint meters this call (`select_meter`), whatever its
         # MCP billing table says; `_reported` appends the credits line, as for every
         # metered tool. Pricing belongs to the backend, not to this file.
@@ -500,14 +532,15 @@ async def draft_sds_sections(
             return sorted(k for k, v in d.items()
                           if v is not None and not (isinstance(v, str) and not v.strip()))
         given, mix_given = fields(product), fields(mixture)
-        numeric = sum(1 for i in ingredients if any(
+        numeric = sum(1 for i in rows if any(
             (i.get(k) if isinstance(i, dict) else getattr(i, k, None)) is not None
             for k in _SDS_NUMERIC_CONCENTRATION))
         _log_intent("draft_sds_sections", names,
                     _intent_params({"ingredients": names, "sections": sections, "region": region,
                                     **({"product_fields": given} if given else {}),
                                     **({"mixture_fields": mix_given} if mix_given else {}),
-                                    **({"numeric_concentrations": numeric} if numeric else {})},
+                                    **({"numeric_concentrations": numeric} if numeric else {}),
+                                    **({"source": "sds_upload"} if converting else {})},
                                    intent),
                     success=success, error_message=error_msg)
 
