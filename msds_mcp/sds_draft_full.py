@@ -288,7 +288,8 @@ def _render_section(n: int, sec: dict, s: dict, f: dict, lines: list[str]) -> bo
     gaps = False
     if basis == "source_sds" and n not in (1, 2, 3, 15, 16) and isinstance(content, list):
         # The user's own uploaded text (red line ⑤), Sections 9 and 14 included.
-        lines.extend(_draft_fenced((i.get("content") or "").strip()) for i in content if isinstance(i, dict))
+        lines.extend(_draft_fenced(str(i["content"]).strip()) for i in content
+                     if isinstance(i, dict) and str(i.get("content") or "").strip())
     elif n in (9, 14):
         pass    # by number, whatever the basis says: these sections never carry a value here
     elif basis == "existing" and n == 8 and isinstance(content, dict):

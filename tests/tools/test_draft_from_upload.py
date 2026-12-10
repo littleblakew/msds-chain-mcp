@@ -13,7 +13,7 @@ returns `source` + `changes`. These guards cover what this side adds:
 | `test_copied_sections_are_printed_even_9_and_14` | drop the `source_sds` branch in `_render_section` |
 | `test_source_and_every_change_are_printed` | drop the `_changes(...)` call or the `source` header |
 | `test_not_in_session_gets_the_conversion_sentence` | drop the 403/404 -> None branch in `_direct_sds_draft` |
-| `test_backend_reason_reaches_the_caller_on_422` | drop the 422 branch |
+| `test_backend_reason_reaches_the_caller_on_422` | `_billed_json` stops calling `_raise_for_status_with_reason` |
 | `test_formulation_404_is_not_swallowed` | map 404 to None without checking `source` |
 
 Tool-level calls go through `mcp.call_tool`, where argument validation lives.
@@ -208,7 +208,7 @@ def test_backend_reason_reaches_the_caller_on_422(monkeypatch):
         text = _call({"source_session_id": "s", "source_msds_id": 7})
     finally:
         set_caller_credential(None)
-    assert "cannot be converted: the uploaded SDS has no composition" in text, text
+    assert "the uploaded SDS has no composition" in text, text
 
 
 def test_formulation_404_is_not_swallowed(monkeypatch):

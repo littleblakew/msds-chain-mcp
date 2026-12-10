@@ -3,7 +3,7 @@ from __future__ import annotations
 import httpx
 
 from msds_mcp.app import API_URL, LANG, TIMEOUT, TIMEOUT_MULTI
-from msds_mcp.calls import (ToolReason, _billed_json, _headers, _raise_for_status_with_reason, _with_suppliers)
+from msds_mcp.calls import (_billed_json, _headers, _raise_for_status_with_reason, _with_suppliers)
 from msds_mcp.params import _normalize_catalog_lang
 
 
@@ -124,8 +124,8 @@ async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
     `source` (`source_session_id` + `source_msds_id`) converts an SDS the caller uploaded;
     the backend then takes the composition from that SDS, so no `ingredients` are sent.
     For a conversion, None means 403/404 (same rule as `_direct_validate_sds`: "not yours"
-    and "does not exist" are one answer), and a 422 carries the backend's reason (the
-    upload has no usable composition, or too many ingredients) to the caller.
+    and "does not exist" are one answer). A 422 (the upload has no usable composition, or
+    too many ingredients) carries the backend's reason through `_billed_json`.
     """
     payload: dict = {"lang": _normalize_catalog_lang(lang or LANG)}
     if source:
@@ -149,15 +149,6 @@ async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
                                 headers=_headers())
     if source and res.status_code in (403, 404):
         return None
-    if source and res.status_code == 422:
-        try:
-            detail = res.json().get("detail")
-        except Exception:
-            detail = None
-        if isinstance(detail, list):
-            detail = "; ".join(str(d.get("msg", d)) if isinstance(d, dict) else str(d) for d in detail)
-        if isinstance(detail, str) and detail.strip():
-            raise ToolReason(f"The uploaded SDS cannot be converted: {detail.strip()}")
     return _billed_json(res)
 
 

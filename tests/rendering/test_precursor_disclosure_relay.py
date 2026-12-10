@@ -116,7 +116,8 @@ def _call_every_tool():
         # `ingredients` is optional only because the upload-conversion path of
         # draft_sds_sections replaces it; every other call of that tool needs it.
         required = [p for p, v in inspect.signature(fn).parameters.items()
-                    if v.default is v.empty or p == "ingredients"]
+                    if v.default is v.empty
+                    or (tool.name == "draft_sds_sections" and p == "ingredients")]
         args = {p: _ARGS[p] for p in required if p in _ARGS}
         before = _HTTP_HITS["n"]
         try:
