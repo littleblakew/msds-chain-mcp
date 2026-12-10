@@ -573,21 +573,24 @@ async def validate_protocol_chemicals(
     """
     Extract and validate chemical names from a protocol or experiment description.
 
-    Parses free-text or code (e.g., Opentrons Python protocol, lab notebook entry,
-    SOP paragraph) to identify all mentioned chemicals, then checks each against
-    the MSDS Chain database.
-
-    Returns a structured list with: chemical name as mentioned, canonical name,
-    CAS number (if found), and whether full safety data is available.
-
     Use this as the FIRST step before calling batch_safety_check or
     check_chemical_compatibility — it saves the user from manually listing chemicals.
+    If the user asks whether a multi-step procedure is safe to run (what meets what across
+    steps, what carries over), call `review_synthesis_route` with the steps instead: this
+    tool only finds the names and whether we have data for them.
 
     A protocol routinely names more chemicals than one turn checks. The result carries an
     `unchecked` list of the ones this turn did NOT look up. When it is non-empty you MUST
     report those chemicals as "not checked" before any conclusion, and you MUST NOT say
     or imply that we lack data or a record for them — nothing was looked up. Tell the
     user to re-send them separately or in smaller batches.
+
+    Reference:
+
+    Parses free-text or code (e.g., Opentrons Python protocol, lab notebook entry,
+    SOP paragraph) to identify all mentioned chemicals, then checks each against
+    the MSDS Chain database. Returns a structured list with: chemical name as mentioned,
+    canonical name, CAS number (if found), and whether full safety data is available.
 
     Args:
         protocol_text: Any text containing chemical names — can be a Python script,
@@ -856,6 +859,9 @@ async def check_mixing_order(
 
     Use this when reviewing liquid transfer steps in an Opentrons protocol or
     any manual procedure involving sequential addition of reagents.
+
+    It answers the addition order for ONE pair. To screen every pair within and across the
+    steps of a multi-step procedure, use `review_synthesis_route` (which does not judge order).
 
     Args:
         chemical_a: First chemical name or CAS number
