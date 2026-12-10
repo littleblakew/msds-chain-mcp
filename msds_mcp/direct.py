@@ -112,7 +112,8 @@ _SDS_MIXTURE_FIELDS = ("physical_state", "unlisted_remainder_non_hazardous", "ph
 
 async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
                            region: str | None, lang: str | None = None,
-                           product: dict | None = None, mixture: dict | None = None) -> dict:
+                           product: dict | None = None, mixture: dict | None = None,
+                           source: dict | None = None) -> dict | None:
     """POST /api/v2/sds-draft — direct, no LLM (CI-1138; Sections 1-16 since CI-1700).
 
     Takes a list, so it sits on the multi-component budget: 30 ingredients (the
@@ -120,9 +121,18 @@ async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
     `product` holds the Section 1 / 16 fields and `mixture` the Section 2 inputs; the
     backend takes both flat, beside `ingredients`, and only fields that were actually
     given are sent.
+    `source` (`source_session_id` + `source_msds_id`) converts an SDS the caller uploaded;
+    the backend then takes the composition from that SDS, so no `ingredients` are sent.
+    For a conversion, None means 403/404 (same rule as `_direct_validate_sds`: "not yours"
+    and "does not exist" are one answer). A 422 (the upload has no usable composition, or
+    too many ingredients) carries the backend's reason through `_billed_json`.
     """
-    payload: dict = {"ingredients": ingredients,
-                     "lang": _normalize_catalog_lang(lang or LANG)}
+    payload: dict = {"lang": _normalize_catalog_lang(lang or LANG)}
+    if source:
+        payload["source_session_id"] = source["source_session_id"]
+        payload["source_msds_id"] = source["source_msds_id"]
+    else:
+        payload["ingredients"] = ingredients
     for k in _SDS_PRODUCT_FIELDS:      # whitelist: `product` never overrides the keys above
         v = (product or {}).get(k)
         if isinstance(v, str) and v.strip():
@@ -137,7 +147,9 @@ async def _direct_sds_draft(ingredients: list[dict], sections: list[int] | None,
     async with httpx.AsyncClient(timeout=TIMEOUT_MULTI) as client:
         res = await client.post(f"{API_URL}/api/v2/sds-draft", json=payload,
                                 headers=_headers())
-        return _billed_json(res)
+    if source and res.status_code in (403, 404):
+        return None
+    return _billed_json(res)
 
 
 async def _direct_emergency(chemical: str, scenario: str, lang: str | None = None) -> dict:

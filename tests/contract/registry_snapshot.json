@@ -1824,7 +1824,7 @@
     "readOnlyHint": true,
     "title": "Draft SDS Sections"
    },
-   "description": "Draft sections of an SDS for the user's OWN mixture, from its ingredient list. No LLM:\nevery section states its basis and every quoted line carries its source.\n\nHow to present (do not violate):\n- Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; a qualified\n  person must review and issue it. Never call the result a complete or compliant SDS.\n- Say every section marked not drafted, with its reason and its `missing_inputs`;\n  never fill a value into Section 9 or 14 yourself, and never state a hazard\n  classification the result does not contain.\n- If Section 15 `lists_checked` is null, the lists could NOT be read: say nothing\n  was checked, never \"not on any list\".\n- List every `not_drafted`, `unresolved` and `lookup_failed` ingredient; that is\n  what the user must supply (upload_msds_pdf, or a CAS number).\n\nReference:\n\n- Section 8 (exposure controls / PPE): per ingredient, from a curated supplier SDS\n  whose original PDF we hold; each block cites supplier + revision date.\n- Section 15: from the government regulatory lists we hold for `region`, NOT from\n  supplier SDSs.\n- Sections 4, 5, 6, 7, 10, 13: quoted per ingredient from its supplier SDS, never\n  merged into text for the mixture. Sections 11, 12: listed per ingredient; the\n  mixture as a whole needs test data.\n- Sections 1, 3: from what the user gave (`product`, the ingredient list).\n- Sections 9, 14: NOT drafted by design. The mixture's physical / transport values\n  cannot be derived from its ingredients; the result lists the fields to fill in.\n- Section 2 (hazard classification) may come back not drafted, with the reason.\n- Section 16: fixed text and the draft disclaimer.\n- Show `truncation_note` / `exposure_limits_note` next to the block they belong to:\n  users copy one block at a time.",
+   "description": "Draft sections of an SDS for the user's OWN mixture, from its ingredient list, or\nconvert an SDS the user uploaded to the jurisdiction in `region`. No LLM: every\nsection states its basis and every quoted line carries its source.\n\nHow to present (do not violate):\n- Show the `notice` first, verbatim: this is a DRAFT, not a compliant SDS; a qualified\n  person must review and issue it. Never call the result a complete or compliant SDS.\n- Say every section marked not drafted, with its reason and its `missing_inputs`;\n  never fill a value into Section 9 or 14 yourself, and never state a hazard\n  classification the result does not contain.\n- If Section 15 `lists_checked` is null, the lists could NOT be read: say nothing\n  was checked, never \"not on any list\".\n- List every `not_drafted`, `unresolved` and `lookup_failed` ingredient; that is\n  what the user must supply (upload_msds_pdf, or a CAS number).\n\nReference:\n\n- Section 8 (exposure controls / PPE): per ingredient, from a curated supplier SDS\n  whose original PDF we hold; each block cites supplier + revision date.\n- Section 15: from the government regulatory lists we hold for `region`, NOT from\n  supplier SDSs.\n- Sections 4, 5, 6, 7, 10, 13: quoted per ingredient from its supplier SDS, never\n  merged into text for the mixture. Sections 11, 12: listed per ingredient; the\n  mixture as a whole needs test data.\n- Sections 1, 3: from what the user gave (`product`, the ingredient list).\n- Sections 9, 14: NOT drafted by design. The mixture's physical / transport values\n  cannot be derived from its ingredients; the result lists the fields to fill in.\n- Section 2 (hazard classification) may come back not drafted, with the reason.\n- Section 16: fixed text and the draft disclaimer.\n- Converting an upload: give `source_session_id` + `source_msds_id` instead of\n  `ingredients`. The composition comes from that SDS; Sections 4-14 are copied from\n  it (8 and 14 to be reviewed for the target); Sections 2, 3, 15 are redone for\n  `region`. Show `changes` (per section: what changed and why) in full.\n- Show `truncation_note` / `exposure_limits_note` next to the block they belong to:\n  users copy one block at a time.",
    "execution": null,
    "icons": null,
    "inputSchema": {
@@ -2071,12 +2071,20 @@
     },
     "properties": {
      "ingredients": {
-      "description": "The formulation's ingredients, 1-30 items.",
-      "items": {
-       "$ref": "#/$defs/SdsIngredient"
-      },
-      "title": "Ingredients",
-      "type": "array"
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/$defs/SdsIngredient"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "The formulation's ingredients, 1-30 items. Omit when converting an uploaded SDS (`source_session_id` + `source_msds_id`).",
+      "title": "Ingredients"
      },
      "intent": {
       "anyOf": [
@@ -2158,11 +2166,37 @@
       "default": null,
       "description": "Which SDS sections to draft, any of 1-16. Omit for [8, 15].",
       "title": "Sections"
+     },
+     "source_msds_id": {
+      "anyOf": [
+       {
+        "maximum": 2147483647,
+        "minimum": 1,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "To convert an SDS the user uploaded: the `msds_id` printed next to it by `upload_msds_pdf`. Give it with `source_session_id`.",
+      "title": "Source Msds Id"
+     },
+     "source_session_id": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "description": "To convert an SDS the user uploaded: the `session_id` that `upload_msds_pdf` returned. Give it with `source_msds_id`.",
+      "title": "Source Session Id"
      }
     },
-    "required": [
-     "ingredients"
-    ],
     "title": "draft_sds_sectionsArguments",
     "type": "object"
    },
