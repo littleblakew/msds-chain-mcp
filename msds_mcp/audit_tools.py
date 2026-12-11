@@ -15,6 +15,7 @@ from msds_mcp.params import ChemicalList, Intent, ReportLang, _normalize_report_
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Create Audit Session", read_only_hint=False, destructive_hint=False, open_world_hint=False), structured_output=False)
+@_graceful_timeout
 @_reported
 async def create_audit_session(
     experiment_name: Annotated[str, Field(

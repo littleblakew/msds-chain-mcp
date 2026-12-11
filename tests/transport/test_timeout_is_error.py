@@ -174,8 +174,11 @@ def _wrapped_tools():
     from conftest import server_source
     src = server_source()
     out = []
-    for name, params in re.findall(r"@_graceful_timeout\n(?:@\w+\n)*async def (\w+)\(([^)]*)\)", src):
-        out.append((name, "chemicals" in params))
+    # 收不收列表读真实签名：按源码文本截参数串会在第一个 `)` 处断开，
+    # 签名里先出现一个多行 `Field(...)` 的工具（`create_audit_session`）会被判成「不收列表」。
+    for name in re.findall(r"@_graceful_timeout\n(?:@\w+\n)*async def (\w+)\(", src):
+        params = set(inspect.signature(getattr(server, name)).parameters)
+        out.append((name, bool({"chemicals", "ingredients"} & params)))
     assert len(out) >= 15, f"扫描面塌了，只找到 {len(out)} 个工具——正则跟代码脱钩了"
     return out
 
@@ -190,7 +193,43 @@ def _args_for(name: str) -> dict:
         # 先校验「至少 2 个」，只给 1 个的话请求根本走不到超时那条路 ——
         # 测试会「绿着但什么都没测」，而那正是本文件要防的形状。
         args[pname] = ["acetone", "bleach"] if pname == "chemicals" else "acetone"
+    # 非字符串的必填参数：给「acetone」会在参数校验处就失败，请求走不到后端。
+    if "section" in args:
+        args["section"] = 8
+    if "steps" in args:
+        args["steps"] = [{"chemicals": ["acetone", "water"]}]
+    # `upload_msds_pdf` 只有拿到链接才会打网络；给它一串化学品名，它在本地就以「读不到」早退，
+    # 测试会绿着而超时那条路一次都没走。
+    if "pdf_source" in args:
+        args["pdf_source"] = "https://example.invalid/sds.pdf"
+    # `draft_sds_sections` 的入参全是可选的（成分 / 转换上传件二选一），什么都不给就在校验处早退。
+    if "ingredients" in sig.parameters:
+        args["ingredients"] = [{"chemical": "acetone"}, {"chemical": "water"}]
     return args
+
+
+class _TimingOutClient:
+    """不经 `_direct_*` / `_quick_chat`、自己开 `httpx.AsyncClient` 的工具也要走到超时。"""
+    def __init__(self, *a, **kw): ...
+    async def __aenter__(self): return self
+    async def __aexit__(self, *a): return False
+
+    async def post(self, *a, **kw):
+        raise httpx.ReadTimeout("")
+
+    get = post
+
+
+def test_every_registered_tool_wears_graceful_timeout():
+    """成员由 `list_tools()` 自己发现：注册了却没戴的工具撞 402 只剩一句异常文字（没有卡片、
+    没有升级按钮），超时则是一句空错误。新工具漏戴时这条红。
+
+    变异：删掉任一工具上的 `@_graceful_timeout` ⇒ 这条红并点名那个工具。
+    """
+    registered = {t.name for t in asyncio.run(server.mcp.list_tools())}
+    wrapped = {name for name, _ in _wrapped_tools()}
+    missing = sorted(registered - wrapped)
+    assert not missing, f"这些工具没戴 `@_graceful_timeout`：{missing}"
 
 
 @pytest.mark.parametrize("tool,takes_batch", _wrapped_tools())
@@ -209,6 +248,7 @@ def test_batch_hint_only_goes_to_tools_that_take_a_list(monkeypatch, tool, takes
 
     for helper in [n for n in dir(server) if n.startswith("_direct_")] + ["_quick_chat"]:
         monkeypatch.setattr(server, helper, _timeout)
+    monkeypatch.setattr(server.httpx, "AsyncClient", _TimingOutClient)
 
     params = CallToolRequestParams(name=tool, arguments={**_args_for(tool), "lang": "en"})
     res = asyncio.run(server.mcp._handle_call_tool(None, params))
@@ -257,3 +297,92 @@ def test_no_bare_runtimeerror_reaches_the_caller():
     assert not offenders, (
         f"{offenders} 抛了裸 RuntimeError —— 在 mcp>=2.2 上这些文案到不了调用方，"
         f"改用 ToolReason（它同时是 ToolError 与 RuntimeError）")
+
+
+# ---------------------------------------------------------------- 402：每个工具都给升级去路
+
+
+class _WalletResp:
+    def __init__(self, status, body=None, content=b""):
+        self.status_code = status
+        self._body = body or {}
+        self.content = content
+        self.headers: dict = {}
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"RAW raise_for_status {self.status_code}")
+
+
+_PDF = b"%PDF-1.4\n%fake\n"
+
+
+class _EmptyWalletClient:
+    """后端一律 402；`get` 只服务 `upload_msds_pdf` 下载调用方给的链接（那是源站，不是我们）。"""
+    def __init__(self, *a, **kw): ...
+    async def __aenter__(self): return self
+    async def __aexit__(self, *a): return False
+
+    async def post(self, *a, **kw):
+        return _WalletResp(402, {"detail": {"balance": 0}})
+
+    async def get(self, url="", *a, **kw):
+        if str(url).startswith("https://example.invalid/"):
+            return _WalletResp(200, content=_PDF)
+        return _WalletResp(402, {"detail": {"balance": 0}})
+
+
+@pytest.mark.parametrize("tool,_takes_batch", _wrapped_tools())
+def test_every_wrapped_tool_turns_402_into_the_upgrade_result(monkeypatch, tool, _takes_batch):
+    """余额用完时每个工具都回同一种结果：`is_error`、说清额度用完，不带 SDK 的英文前缀，
+    也不是裸状态行。402 有两条路进来：`_billed_json`（`_direct_*` / `_quick_chat`）与
+    `_raise_for_status_with_reason`（`create_audit_session` / `upload_msds_pdf` 自己打后端）。
+
+    变异：删掉 `_raise_for_status_with_reason` 的 402 分支 ⇒ 后一条路的两个工具红（裸状态行）。
+    删掉某个工具的 `@_graceful_timeout` 不会让这里红（成员就是按装饰器扫出来的，它直接掉出参数表），
+    抓那个方向的是 `test_every_registered_tool_wears_graceful_timeout`。
+    """
+    async def _empty_wallet(*a, **kw):
+        return server._billed_json(_WalletResp(402, {"detail": {"balance": 0}}))
+
+    for helper in [n for n in dir(server) if n.startswith("_direct_")] + ["_quick_chat"]:
+        monkeypatch.setattr(server, helper, _empty_wallet)
+    monkeypatch.setattr(server.httpx, "AsyncClient", _EmptyWalletClient)
+
+    params = CallToolRequestParams(name=tool, arguments={**_args_for(tool), "lang": "en"})
+    res = asyncio.run(server.mcp._handle_call_tool(None, params))
+    text = _text(res)
+    assert res.is_error is True, f"{tool} 余额用完被报成了成功：{text!r}"
+    assert "Credit balance exhausted" in text, f"{tool} 没说额度用完：{text!r}"
+    assert "Error executing tool" not in text, f"{tool} 没被 `_graceful_timeout` 接住：{text!r}"
+    assert "RAW raise_for_status" not in text, f"{tool} 把裸状态行交给了调用方：{text!r}"
+
+
+def test_upload_402_after_creating_a_session_names_it(monkeypatch):
+    """`upload_msds_pdf` 先建会话再上传；上传那步撞 402 时会话已在库里。结果要给出它的 id，
+    否则充值后重试会再建一个。调用方自己传了 `session_id` 就不多说。
+
+    变异：删掉 `upload_msds_pdf` 里 `except CreditsExhausted` 那段 ⇒ 第一段红（没有 id）。
+    """
+    class _Client(_EmptyWalletClient):
+        async def post(self, url="", *a, **kw):
+            if str(url).endswith("/sessions"):
+                return _WalletResp(200, {"session_id": "S-NEW"})
+            return _WalletResp(402, {"detail": {"balance": 0}})
+
+    monkeypatch.setattr(server.httpx, "AsyncClient", _Client)
+    url = "https://example.invalid/sds.pdf"
+    res = asyncio.run(server.mcp._handle_call_tool(
+        None, CallToolRequestParams(name="upload_msds_pdf", arguments={"pdf_source": url})))
+    text = _text(res)
+    assert res.is_error is True and "Credit balance exhausted" in text, text
+    assert 'session_id="S-NEW"' in text, text
+
+    res = asyncio.run(server.mcp._handle_call_tool(None, CallToolRequestParams(
+        name="upload_msds_pdf", arguments={"pdf_source": url, "session_id": "S-OLD"})))
+    text = _text(res)
+    assert res.is_error is True and "Credit balance exhausted" in text, text
+    assert "already created" not in text, text

@@ -455,6 +455,7 @@ async def check_regulatory_compliance(
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Ask Chemical Safety Question", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
+@_graceful_timeout
 @_reported
 async def ask_chemical_safety(
     question: Annotated[str, Field(

@@ -561,6 +561,7 @@ _PROTOCOL_SEND_CAP = 4000
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Validate Protocol Chemicals", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
+@_graceful_timeout
 @_reported
 async def validate_protocol_chemicals(
     protocol_text: Annotated[str, Field(
@@ -832,6 +833,7 @@ def _order_scope_note(data: dict) -> str:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Check Mixing Order", read_only_hint=True, destructive_hint=False, open_world_hint=False), structured_output=False)
+@_graceful_timeout
 @_reported
 async def check_mixing_order(
     chemical_a: Annotated[str, Field(
