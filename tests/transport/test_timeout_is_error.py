@@ -359,3 +359,30 @@ def test_every_wrapped_tool_turns_402_into_the_upgrade_result(monkeypatch, tool,
     assert "Credit balance exhausted" in text, f"{tool} 没说额度用完：{text!r}"
     assert "Error executing tool" not in text, f"{tool} 没被 `_graceful_timeout` 接住：{text!r}"
     assert "RAW raise_for_status" not in text, f"{tool} 把裸状态行交给了调用方：{text!r}"
+
+
+def test_upload_402_after_creating_a_session_names_it(monkeypatch):
+    """`upload_msds_pdf` 先建会话再上传；上传那步撞 402 时会话已在库里。结果要给出它的 id，
+    否则充值后重试会再建一个。调用方自己传了 `session_id` 就不多说。
+
+    变异：删掉 `upload_msds_pdf` 里 `except CreditsExhausted` 那段 ⇒ 第一段红（没有 id）。
+    """
+    class _Client(_EmptyWalletClient):
+        async def post(self, url="", *a, **kw):
+            if str(url).endswith("/sessions"):
+                return _WalletResp(200, {"session_id": "S-NEW"})
+            return _WalletResp(402, {"detail": {"balance": 0}})
+
+    monkeypatch.setattr(server.httpx, "AsyncClient", _Client)
+    url = "https://example.invalid/sds.pdf"
+    res = asyncio.run(server.mcp._handle_call_tool(
+        None, CallToolRequestParams(name="upload_msds_pdf", arguments={"pdf_source": url})))
+    text = _text(res)
+    assert res.is_error is True and "Credit balance exhausted" in text, text
+    assert 'session_id="S-NEW"' in text, text
+
+    res = asyncio.run(server.mcp._handle_call_tool(None, CallToolRequestParams(
+        name="upload_msds_pdf", arguments={"pdf_source": url, "session_id": "S-OLD"})))
+    text = _text(res)
+    assert res.is_error is True and "Credit balance exhausted" in text, text
+    assert "already created" not in text, text

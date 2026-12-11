@@ -11,7 +11,7 @@ from request_identity import get_caller_credential
 from typing import Annotated, Any
 
 from msds_mcp.app import API_URL, TIMEOUT, mcp
-from msds_mcp.calls import (ToolReason, _graceful_timeout, _headers, _intent_params, _log_intent, _raise_for_status_with_reason, _reported, _strip_usage)
+from msds_mcp.calls import (CreditsExhausted, ToolReason, _graceful_timeout, _headers, _intent_params, _log_intent, _raise_for_status_with_reason, _reported, _strip_usage)
 from msds_mcp.direct import _build_audit_session, _direct_compare_sds
 from msds_mcp.params import Chemical, Intent
 from msds_mcp.render import _chemicals_from_response
@@ -498,7 +498,17 @@ async def upload_msds_pdf(
                 headers=upload_headers,
                 timeout=60.0,
             )
-            _raise_for_status_with_reason(res)
+            try:
+                _raise_for_status_with_reason(res)
+            except CreditsExhausted as e:
+                # 本次调用刚建的会话已经在库里；不把 id 说出来，充值后重试会再建一个，前一个成孤儿行
+                # （与 `get_audit_report` 同一处理）。调用方自己传了 id 的话没丢东西，不多说。
+                if session_id:
+                    raise
+                raise e.retold(
+                    f"{e} Session `{sid}` was already created before the charge failed. Once "
+                    f'topped up, call upload_msds_pdf again with session_id="{sid}" so the PDF '
+                    f"lands in it instead of a new session.") from e
             upload_data = res.json()
 
         results = upload_data.get("results", [])

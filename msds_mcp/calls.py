@@ -963,7 +963,10 @@ def _raise_for_status_with_reason(res: "httpx.Response") -> None:
     状态行，模型读不出「额度用完了」。工具外层的 `_graceful_timeout` 再把它变成带卡片的结果。
     """
     if res.status_code == 402:
-        _billed_json(res)  # 402 一定在里面抛出；返回不到这里
+        _billed_json(res)
+        # `_billed_json` 的 402 分支必须抛出；它若改成返回，这里不能落进下面的通用分支
+        # （两个函数互相调用，落下去会把余额耗尽说成裸状态行）。
+        raise AssertionError("_billed_json returned on a 402")
     if res.status_code == 422:
         raise ToolReason(f"Request rejected (422): {_detail_text(res)}")
     if res.status_code == 429:
