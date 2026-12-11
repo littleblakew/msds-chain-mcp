@@ -154,19 +154,24 @@ def test_402_on_the_path_that_skips_billed_json_is_not_dressed_as_auth(monkeypat
     直接打 `/sessions*`，不经 `_billed_json`）——在那里加 402 会把「余额没了」
     说成「你没授权」，让用户去做一件毫无用处的事。
     **判据的作用域是我手写的，而 M4 正好落在我没写到的那一半。**
-    ⚠️ 这条**不主张** 402 在这条路上有友好话术（它今天没有，是既有缺口、不在本票范围），
-    只主张它**不许被冒充成鉴权问题**。
+    这条路上的 402 也要和 `_billed_json` 那条路说同一句话：余额用完 + 去路，且以
+    `is_error` 结果返回（`_graceful_timeout` 带卡片），而不是带后端地址的裸状态行。
+
+    变异：删掉 `_raise_for_status_with_reason` 里的 402 分支 ⇒ 抛出裸 `RAW raise_for_status`，
+    `res` 拿不到 ⇒ 红；删掉 `create_audit_session` 上的 `@_graceful_timeout` ⇒ 同样抛出 ⇒ 红。
     """
     set_caller_credential("sk-msds-test")
     try:
         monkeypatch.setattr(server.httpx, "AsyncClient",
                             _client_returning(_Resp(402, {"detail": {"balance": 0}})))
-        with pytest.raises(Exception) as exc:
-            asyncio.run(server.create_audit_session(
-                experiment_name="x", chemicals=["acetone"]))
+        res = asyncio.run(server.create_audit_session(
+            experiment_name="x", chemicals=["acetone"]))
     finally:
         set_caller_credential(None)
-    text = str(exc.value)
+    assert res.is_error is True, res
+    text = "\n".join(getattr(b, "text", "") or "" for b in res.content)
+    assert "Credit balance exhausted" in text, text
+    assert "RAW raise_for_status" not in text, text
     assert "reconnect" not in text.lower(), f"402 被鉴权话术冒充了：{text!r}"
     assert "Not authorized" not in text, text
 

@@ -958,8 +958,12 @@ def _raise_for_status_with_reason(res: "httpx.Response") -> None:
     同一种缺陷，只是在两个不路由到计费包装的工具上。review 抓到的完整性缺口。
     **CI-868 把 401/403 挂在同一个收口上，理由逐字相同。**
 
-    ⚠️ 402 由 `_billed_json` 在调本函数**之前**特判 ⇒ 余额耗尽仍走它自己那句话，别在这里抢。
+    402 交给 `_billed_json` 那一处翻译（抛 `CreditsExhausted`：后端的去路话术 + 升级链接 +
+    重置时间）：走本函数的路径同样会撞额度，而裸 `raise_for_status()` 给的是带后端地址的英文
+    状态行，模型读不出「额度用完了」。工具外层的 `_graceful_timeout` 再把它变成带卡片的结果。
     """
+    if res.status_code == 402:
+        _billed_json(res)  # 402 一定在里面抛出；返回不到这里
     if res.status_code == 422:
         raise ToolReason(f"Request rejected (422): {_detail_text(res)}")
     if res.status_code == 429:

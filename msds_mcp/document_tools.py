@@ -314,6 +314,7 @@ def _upload_local_path_message(pdf_source: str) -> str:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Upload & Parse MSDS PDF", read_only_hint=False, destructive_hint=False, open_world_hint=True), structured_output=False)
+@_graceful_timeout
 @_reported
 async def upload_msds_pdf(
     pdf_source: Annotated[str, Field(
