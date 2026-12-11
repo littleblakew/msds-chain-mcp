@@ -318,7 +318,7 @@ _REVIEW_LINE = ("Review by a process safety specialist is required before acting
                 "these are screening flags, not a thermal stability assessment.")
 
 
-def _format_thermal(data: dict, chemical: str | None) -> str:
+def _format_thermal(data: dict, chemical: str | None, process_temp_c: float | None = None) -> str:
     name = data.get("chemical") or chemical
     title = "# Thermal Hazard Screening" + (f": {name}" if name else "")
     if data.get("cas"):
@@ -390,6 +390,10 @@ def _format_thermal(data: dict, chemical: str | None) -> str:
     proc = data.get("process") or {}
     out.append("## Process values (as supplied by you)")
     values = proc.get("values") or {}
+    # 端点的 `values` 只放算出来或量出来的值，不回显用户给的 Tp（它只用来算 MTSR）。
+    # 这一节标的是「你给的值」，只给了 Tp 时还说「没给任何值」就是错话 ⇒ 照网页视图并回去。
+    if isinstance(process_temp_c, (int, float)) and "process_temp_c" not in values:
+        values = {"process_temp_c": {"value": process_temp_c, "source": "user_given"}, **values}
     if values:
         for key, v in values.items():
             v = v if isinstance(v, dict) else {"value": v}
@@ -486,7 +490,7 @@ async def assess_thermal_hazard(
             return _text_result(f"Authentication required: {err}\n\n{_AUTH_HINT}")
         data = await _direct_thermal_hazard(inputs, lang=lang)
         return CallToolResult(
-            content=[TextContent(type="text", text=_format_thermal(data, chemical))],
+            content=[TextContent(type="text", text=_format_thermal(data, chemical, process_temp_c))],
             structured_content=_strip_usage(data),
         )
     finally:
