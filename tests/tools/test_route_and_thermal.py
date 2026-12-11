@@ -193,6 +193,32 @@ def test_thermal_full_render(monkeypatch):
 
 
 
+@pytest.mark.parametrize("values", [{}, {"mtt_c": {"value": 120, "source": "user_measured"}}])
+def test_thermal_echoes_the_process_temperature_it_was_given(monkeypatch, values):
+    """The endpoint never puts the caller's Tp into `process.values` (it only feeds MTSR), so the
+    "as supplied by you" section must add it back, and must not claim nothing was supplied.
+
+    Mutation: drop the merge in `_format_thermal` (or stop passing `process_temp_c` to it)
+    -> both cases fail.
+    """
+    payload = {"chemical": "x", "screened": False, "screening": {},
+               "process": {"values": values, "missing": ["td24_c"], "assumptions": [],
+                           "stoessel_class": None}}
+    text = _thermal(monkeypatch, payload, chemical="x", process_temp_c=80.0).content[0].text
+    assert "No process values were supplied" not in text, text
+    assert "- Process temperature (C): 80.0 (source: user_given)" in text, text
+    if values:
+        assert "MTT (C): 120" in text, text
+
+
+def test_thermal_without_inputs_still_says_none_supplied(monkeypatch):
+    payload = {"chemical": "x", "screened": False, "screening": {},
+               "process": {"values": {}, "missing": ["td24_c"], "assumptions": [], "stoessel_class": None}}
+    text = _thermal(monkeypatch, payload, chemical="x").content[0].text
+    assert "No process values were supplied." in text
+    assert "Process temperature" not in text
+
+
 def test_handling_block_keeps_the_single_tool_honesty_rules(monkeypatch):
     payload = _route("no_known_incompatibility_among_checked", [], [], "no_known_incompatibility_among_checked")
     payload["handling"] = {
