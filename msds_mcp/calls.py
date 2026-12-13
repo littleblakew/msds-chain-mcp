@@ -902,14 +902,17 @@ class CreditsExhausted(ToolReason):
     """
 
     def __init__(self, text: str, *, upgrade_url: str | None = None,
-                 resets_at: str | None = None):
+                 resets_at: str | None = None, paid_plan_only: bool = False):
         super().__init__(text)
         self.upgrade_url = upgrade_url
         self.resets_at = resets_at
+        # The feature is for paid plans (backend `paid_plan_required`): a balance or a reset does not help.
+        self.paid_plan_only = paid_plan_only
 
     def retold(self, text: str) -> "CreditsExhausted":
         """Same upgrade target under a longer sentence (a caller adding context keeps the card)."""
-        return CreditsExhausted(text, upgrade_url=self.upgrade_url, resets_at=self.resets_at)
+        return CreditsExhausted(text, upgrade_url=self.upgrade_url, resets_at=self.resets_at,
+                                paid_plan_only=self.paid_plan_only)
 
 
 def _credits_exhausted_result(e: CreditsExhausted, tool_name: str) -> CallToolResult:
@@ -925,8 +928,9 @@ def _credits_exhausted_result(e: CreditsExhausted, tool_name: str) -> CallToolRe
     text_url = ui_compat_card.with_source_params(url, "text", tool_name)
     text = (f"{e}\n\nThis check was NOT run: there is no MSDS Chain result for it. "
             f"Give the user this link to upgrade or top up: {text_url}\n"
-            "Do not retry this request until the user has upgraded or the free credits have reset.\n"
-            "If you add general knowledge, label it as general knowledge, not as an MSDS Chain result.")
+            + ("Do not retry this request until the user has upgraded.\n" if e.paid_plan_only else
+               "Do not retry this request until the user has upgraded or the free credits have reset.\n")
+            + "If you add general knowledge, label it as general knowledge, not as an MSDS Chain result.")
     if tool_name not in ui_compat_card.CARD_TOOLS:
         return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
     meta = {ui_compat_card.CARD_META_KEY: ui_compat_card.exhausted_payload(
@@ -1029,6 +1033,13 @@ def _billed_json(res: "httpx.Response") -> dict:
             pass
         if not isinstance(detail, dict):
             detail = {}
+        upgrade = detail.get("upgrade_url") if isinstance(detail.get("upgrade_url"), str) else None
+        hint = detail.get("message")
+        if detail.get("error") == "paid_plan_required":
+            # Not an empty wallet: the tool is for paid plans and the backend's sentence says so and what it costs.
+            raise CreditsExhausted(hint.strip() if isinstance(hint, str) and hint.strip()
+                                   else "This tool is available on paid plans.",
+                                   upgrade_url=upgrade, paid_plan_only=True)
         bal = detail.get("balance")
         msg = "Credit balance exhausted."
         # CI-1396：余额 ≤0 时不报数。soft_cap 的欠款按设计会抵扣次日额度，「Remaining: -2」
@@ -1040,8 +1051,6 @@ def _billed_json(res: "httpx.Response") -> dict:
             pass
         # CI-1396：后端的 `message` 按钱包算好了去路（升级链接 + 免费档几点重置），比我们
         # 这句通用话准 ⇒ 有就用它；没有（旧后端）才退回通用话。
-        hint = detail.get("message")
-        upgrade = detail.get("upgrade_url") if isinstance(detail.get("upgrade_url"), str) else None
         resets = detail.get("resets_at") if isinstance(detail.get("resets_at"), str) else None
         if isinstance(hint, str) and hint.strip():
             raise CreditsExhausted(f"{msg} {hint.strip()}", upgrade_url=upgrade, resets_at=resets)
