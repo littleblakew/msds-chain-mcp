@@ -315,6 +315,11 @@ def _render_section(n: int, sec: dict, s: dict, f: dict, lines: list[str]) -> bo
             lines.extend(f"  - {_draft_flat(a)}" for a in abbr)
 
     missing = sec.get("missing_inputs") or []
+    if n == 2 and isinstance(content, dict) and any(
+            _other_supplier_texts(c) for c in content.get("classified") or []):
+        # `other_supplier:<class>` asks for a review, not for an input; the sentence under the
+        # class already says it, so it is not listed again as something the user must supply.
+        missing = [m for m in missing if not str(m).startswith("other_supplier:")]
     if missing and basis not in _PER_INGREDIENT_BASES:
         if lines[-1]:            # a bold line right after a list item would join that item
             lines.append("")
@@ -335,6 +340,12 @@ def _section3_row(row: dict, s: dict) -> str:
     if codes:
         line += " · " + ", ".join(_draft_flat(c) for c in dict.fromkeys(codes))
     return line
+
+
+def _other_supplier_texts(entry) -> list[str]:
+    basis = entry.get("other_supplier_basis") if isinstance(entry, dict) else None
+    return [b["text"] for b in basis or [] if isinstance(b, dict)
+            and isinstance(b.get("text"), str) and b["text"].strip()]
 
 
 def _section2(content: dict, f: dict) -> list[str]:
@@ -363,6 +374,9 @@ def _section2(content: dict, f: dict) -> list[str]:
             if c.get("provisional"):
                 row += f" · {f['provisional']}"
             lines.append(row)
+            # Codes counted from another supplier's SDS: the backend's sentence, already in the
+            # request language, names that supplier, so the user can see whose classification it is.
+            lines.extend(f"  - {_draft_flat(t)}" for t in _other_supplier_texts(c))
     undetermined = content.get("unresolved_classes") or []
     if undetermined:
         lines.append(f"\n**{f['undetermined']}:**")

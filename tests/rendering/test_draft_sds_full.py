@@ -314,3 +314,34 @@ def test_legacy_response_keeps_raw_reason_text():
         "basis": "supplier_sds", "drafted": [],
         "not_drafted": [{"chemical": "ZZ-L", "cas": None, "reason": "lookup_failed", "note": None}]}}}
     assert "- ZZ-L: lookup_failed" in server._format_sds_draft(data, "en")
+
+
+def test_s2_other_supplier_basis_is_shown_under_its_class():
+    """A class counted from another supplier's SDS carries the backend's sentence under it;
+    its `other_supplier:` review marker is not listed as an input the user must supply."""
+    basis = [{"component": "ZZ-COMP", "cas": "1-1-1", "h_codes": ["H317"],
+              "sources": [{"supplier": "ZZ-OTHER", "revision_date": "2023-05-01", "h_code": "H317"}],
+              "text": "ZZ-OTHER-SUPPLIER-SENTENCE"}]
+    content = {"classified": [{"label": "ZZ-SENS", "category": 1, "h_codes": ["H317"],
+                               "other_supplier_basis": basis},
+                              {"label": "ZZ-FLAM", "category": 2, "h_codes": ["H225"]}],
+               "label_elements": {"signal_word": "Warning", "hazard_statements": ["H317"]}}
+    data = _full([_sec(2, "calculated", True, content=content,
+                       missing=["other_supplier:skin_sensitisation", "needs_test_data:x"])])
+    for lang in server._CATALOG_LANGS:
+        f = server._SDS_FULL_STRINGS[lang]
+        text = server._format_sds_draft(data, lang)
+        after = _between(text, "ZZ-SENS").splitlines()
+        assert after[1] == "  - ZZ-OTHER-SUPPLIER-SENTENCE", (lang, after[:3])
+        assert "ZZ-OTHER-SUPPLIER-SENTENCE" not in _between(text, "ZZ-FLAM"), lang
+        assert "other_supplier:" not in text and "`needs_test_data:x`" in text, (lang, text)
+
+
+def test_s2_without_other_supplier_basis_is_unchanged():
+    content = {"classified": [{"label": "ZZ-FLAM", "category": 2, "h_codes": ["H225"],
+                               "other_supplier_basis": [{"text": "  "}, "junk"]}]}
+    data = _full([_sec(2, "calculated", True, content=content,
+                       missing=["other_supplier:flammable_liquids"])])
+    text = server._format_sds_draft(data, "en")
+    assert _between(text, "ZZ-FLAM").splitlines()[1].strip() == "", text
+    assert "`other_supplier:flammable_liquids`" in text, text

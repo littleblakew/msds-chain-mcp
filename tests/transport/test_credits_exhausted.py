@@ -186,3 +186,21 @@ def test_card_link_check_fails_closed_without_an_origin():
     html = card.card_html("https://a.example", "https://b.example")
     assert "if (!origin) return null;" in html
     assert "origin || ALLOWED_ORIGIN" not in html
+
+
+def test_paid_plan_required_is_not_called_an_empty_wallet():
+    """A tool for paid plans (backend `paid_plan_required`): the user's sentence is the backend's, never
+    "Credit balance exhausted", and the model is not told a free-credit reset would help.
+    Reverting the `paid_plan_required` branch in `_billed_json` makes this fail."""
+    detail = {"error": "paid_plan_required", "upgrade_url": "https://msdschain.lagentbot.com/pricing",
+              "message": "SDS drafting is available on paid plans and with purchased credits (15 credits per draft)."}
+    try:
+        server._billed_json(_Resp402(detail))
+    except server.CreditsExhausted as e:
+        err = e
+    else:
+        raise AssertionError("402 did not raise")
+    assert str(err) == detail["message"] and err.paid_plan_only
+    text = server._credits_exhausted_result(err, "draft_sds_sections").content[0].text
+    assert "Credit balance exhausted" not in text and "free credits have reset" not in text
+    assert "https://msdschain.lagentbot.com/pricing" in text

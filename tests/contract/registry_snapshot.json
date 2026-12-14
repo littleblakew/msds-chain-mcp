@@ -962,7 +962,7 @@
     "readOnlyHint": true,
     "title": "Get Exposure Limits"
    },
-   "description": "Get occupational exposure limits (OEL/TLV/PEL/MAC) for chemicals.\n\nReturns TWA, STEL, and Ceiling values from multiple standards:\n- OSHA PEL (US)\n- ACGIH TLV (International)\n- EU SCOEL IOELV\n- Japan 産衛研\n- China GBZ\n\nWhen no curated or regulatory value is on file, the answer may instead QUOTE\nSection 8.1 of the supplier's SDS (supplier and revision named). Those quotes are\nthe supplier's words, not values we extracted: present them as quotes and do not\nrestate a number from them as a limit we hold.",
+   "description": "Get occupational exposure limits (OEL/TLV/PEL/MAC) for chemicals.\n\nReturns TWA, STEL, and Ceiling values from multiple standards:\n- OSHA PEL (US)\n- ACGIH TLV (International)\n- EU SCOEL IOELV\n- Japan 産衛研\n- China GBZ\n- Korea OEL\n- Taiwan PEL\n\nWhen no curated or regulatory value is on file, the answer may instead QUOTE\nSection 8.1 of the supplier's SDS (supplier and revision named). Those quotes are\nthe supplier's words, not values we extracted: present them as quotes and do not\nrestate a number from them as a limit we hold.",
    "execution": null,
    "icons": null,
    "inputSchema": {
@@ -998,7 +998,7 @@
        }
       ],
       "default": null,
-      "description": "Optional filter for which standards to return: \"US\" (OSHA PEL), \"EU\" (IOELV), \"JP\", \"CN\" (GBZ 2.1), or \"INT\" (ACGIH TLV). Omit to return every standard on file.",
+      "description": "Optional filter for which standards to return: \"US\" (OSHA PEL), \"EU\" (IOELV), \"JP\", \"CN\" (GBZ 2.1), \"KR\" (Korea OEL), \"TW\" (Taiwan PEL), or \"INT\" (ACGIH TLV). Omit to return every standard on file.",
       "title": "Region"
      }
     },
