@@ -924,7 +924,8 @@ async def get_exposure_limits(
     chemicals: ChemicalList,
     region: Annotated[str | None, Field(
         description='Optional filter for which standards to return: "US" (OSHA PEL), '
-                    '"EU" (IOELV), "JP", "CN" (GBZ 2.1), or "INT" (ACGIH TLV). '
+                    '"EU" (IOELV), "JP", "CN" (GBZ 2.1), "KR" (Korea OEL), "TW" (Taiwan PEL), '
+                    'or "INT" (ACGIH TLV). '
                     'Omit to return every standard on file.',
     )] = None, intent: Intent = None,
 ) -> str:
@@ -936,6 +937,8 @@ async def get_exposure_limits(
     - EU SCOEL IOELV
     - Japan 産衛研
     - China GBZ
+    - Korea OEL
+    - Taiwan PEL
 
     When no curated or regulatory value is on file, the answer may instead QUOTE
     Section 8.1 of the supplier's SDS (supplier and revision named). Those quotes are
@@ -944,7 +947,7 @@ async def get_exposure_limits(
 
     Args:
         chemicals: List of chemical names or CAS numbers
-        region: Optional filter — "US", "EU", "JP", "CN", or "INT"
+        region: Optional filter — "US", "EU", "JP", "CN", "KR", "TW", or "INT"
     """
     error_msg = None
     success = True
