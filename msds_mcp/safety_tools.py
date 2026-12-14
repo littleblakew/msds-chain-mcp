@@ -293,7 +293,7 @@ async def check_regulatory_compliance(
     chemicals: ChemicalList,
     regions: Annotated[list[str] | None, Field(
         description='Region codes to check. Valid codes: "EU", "US", "CN", "JP", "KR", '
-                    '"CA", "AU", "SG", "TW". Omit to check EU + US (the default pair) — the '
+                    '"CA", "AU", "SG", "TW", "HK". Omit to check EU + US (the default pair) — the '
                     'response says explicitly which regions were used.',
     )] = None, lang: Lang = None, intent: Intent = None,
 ) -> str:
@@ -318,7 +318,8 @@ async def check_regulatory_compliance(
     1. `status` — is it on a RESTRICTION list (EU SVHC / REACH Annex XVII, US Prop 65,
        China Catalogue of Hazardous Chemicals, JP CSCL, SG EPMA, Korea Restricted /
        Prohibited Substances, Taiwan MOENV Listed Toxic and Concerned Chemical Substances,
-       Taiwan OSHA Priority Management and Controlled Chemicals)?
+       Taiwan OSHA Priority Management and Controlled Chemicals, Hong Kong Cap. 595
+       Type 1 / Type 2, Cap. 578 Schedule 1, Cap. 145 Schedules 1/2, Cap. 403)?
          `restricted`     on at least one restriction list. A REACH Annex XVII flag names
                           the entry numbers, e.g. "REACH Annex XVII (Entry 5; Entry 72)";
                           each entry restricts specific uses, concentrations or articles,
@@ -334,6 +335,9 @@ async def check_regulatory_compliance(
                           compound matched by name to a Prop 65 category entry such
                           as "Lead and lead compounds" is also `detected`: relay that
                           it is a match by name, do not upgrade it to `restricted`.
+                          (HK) A hit on Cap. 578 Schedule 2/3 (facility permit
+                          threshold) or Cap. 145 Schedule 3 (destination-specific
+                          export licence) is also `detected`, not `restricted`.
                           🔴 NOT a clearance and NOT a violation.
          `not_restricted` we DID check that region's restriction lists and it is not on
                           them. `details` names which lists were checked. Lists we do not
@@ -349,6 +353,11 @@ async def check_regulatory_compliance(
                           Controlled Chemicals), so TW `not_restricted` means "not on
                           those four lists", nothing more. The Taiwan OSHA Permissible
                           Exposure Standards are not a restriction list.
+                          HK holds only the Cap. 595 / 578 / 145 / 403 schedules;
+                          the Dangerous Goods Ordinance (Cap. 295) and the
+                          chemical-waste regulation (Cap. 354C) are NOT checked, so
+                          HK `not_restricted` is not a clearance. Relay the HK
+                          attribution line in `details` as written.
                           🔴 Never report this as "not regulated".
     2. `inventory` — is it on that region's EXISTING-SUBSTANCE inventory (TSCA / IECSC /
        KECL / DSL / AIIC / REACH registered)? Here the polarity is REVERSED:
@@ -359,13 +368,13 @@ async def check_regulatory_compliance(
          `on_inventory: null`  we hold no inventory for that region. For TW (TCSI) a
                                `lookup` link to the official Taiwan OSHA CSNN query page
                                is returned instead: pass the link on and say we do NOT
-                               determine existing / new substance status there
+                               determine existing / new substance status there. HK has no inventory
 
     Args:
         chemicals: List of chemical names or CAS numbers
         regions:   Optional list of region codes to check, e.g. ["EU", "US", "CN"]
                    Defaults to EU + US if not specified.
-                   Valid codes: EU, US, CN, JP, KR, CA, AU, TW
+                   Valid codes: EU, US, CN, JP, KR, CA, AU, SG, TW, HK
     """
     error_msg = None
     success = True
@@ -378,7 +387,7 @@ async def check_regulatory_compliance(
         if not regions:
             lines.append(
                 "> ℹ️ No regions specified — checked **EU, US** by default. "
-                "Pass `regions` to check others (available: EU, US, CN, JP, KR, CA, AU, TW).\n"
+                "Pass `regions` to check others (available: EU, US, CN, JP, KR, CA, AU, SG, TW, HK).\n"
             )
         results = []
         _usage_cost = 0.0

@@ -24,16 +24,16 @@ _REG_LIST_COVERAGE_NOTE = {
            "Listed Toxic and Concerned Chemical Substances, OSHA Priority Management "
            "and Controlled Chemicals) plus the OSHA Permissible Exposure Standards, "
            "which record membership only: no limit values, and not a restriction. It "
-           "holds no Taiwan inventory (TCSI) and no IARC data. An absent list means "
+           "holds no Taiwan inventory (TCSI) and no IARC data. For Hong Kong it holds the Cap. 595, Cap. 578, Cap. 145 and Cap. 403 schedules only; the Dangerous Goods Ordinance (Cap. 295) and the chemical-waste regulation (Cap. 354C) are not checked. An absent list means "
            '"not found in our copy", never "not regulated".'),
     "zh": "覆盖范围说明：这是我们整理的监管清单副本，不是实时监管数据源。"
           "台湾有四份限制类清单（环境部「列管毒性化学物质」「关注化学物质」、"
           "职安署「优先管理化学品」「管制性化学品」），另有职安署「容许暴露标准」，"
           "后者只记录是否列名，不含限值，也不是限制。不含台湾既有化学物质名录（TCSI），"
-          "也不含 IARC 数据。某份清单没命中只代表「我们这份副本里没有」，"
+          "也不含 IARC 数据。香港只有 Cap. 595、Cap. 578、Cap. 145、Cap. 403 四部条例的附表，《危险品条例》（Cap. 295）与化学废物规例（Cap. 354C）未核查。某份清单没命中只代表「我们这份副本里没有」，"
           "绝不等于「不受监管」。",
     "zh-TW": ('覆蓋範圍說明：這是我們整理的監管清單副本，不是實時監管資料來源。臺灣有四份限制類清單（環境部「列管毒性化學物質」「關注化學物質」、職安署「優先管理化學品」「管制性化學品」），另有職安署「容許暴露標準」，後者只記錄是否列名，不含限值，也不是限制。不含臺灣既有化學物質名錄（TCSI），也不含 '
-              'IARC 資料。某份清單沒命中只代表「我們這份副本裡沒有」，絕不等於「不受監管」。'),
+              'IARC 資料。香港只有 Cap. 595、Cap. 578、Cap. 145、Cap. 403 四部條例的附表，《危險品條例》（Cap. 295）與化學廢物規例（Cap. 354C）未核查。某份清單沒命中只代表「我們這份副本裡沒有」，絕不等於「不受監管」。'),
     # 🔴 **每一门语言都必须点名台湾、MOENV、TCSI 与 IARC**（CI-523 的前向红线：
     # 营销面可以模糊，runtime 必须精确）。翻译时这些名字和那句「没命中 ≠ 不受监管」
     # 一起搬，少掉任何一半都会把一句限定说明变成一句担保。
@@ -43,7 +43,7 @@ _REG_LIST_COVERAGE_NOTE = {
            "「優先管理化学品」「管制性化学品」）と、職業安全衛生署の「許容暴露基準」を"
            "保有しています。後者は収載の有無のみで、限度値は含まず、制限でもありません。"
            "台湾の既存化学物質インベントリ（TCSI）と IARC のデータは含まれていません。"
-           "リストに一致がないことは「当社の写しに見つからない」という意味であり、"
+           "香港については Cap. 595、Cap. 578、Cap. 145、Cap. 403 の附表のみを保有し、危険品条例（Cap. 295）と化学廃棄物規則（Cap. 354C）は確認していません。リストに一致がないことは「当社の写しに見つからない」という意味であり、"
            "「規制対象外」という意味では決してありません。"),
     "de": ("Hinweis zur Abdeckung: Dies ist unsere kuratierte Kopie der "
            "Regulierungslisten, kein Live-Regulierungs-Feed. Für Taiwan enthält sie "
@@ -51,7 +51,7 @@ _REG_LIST_COVERAGE_NOTE = {
            "Chemikalien; OSHA: Chemikalien mit Prioritätsmanagement und kontrollierte "
            "Chemikalien) sowie die OSHA-Expositionsgrenzwertliste, die nur die "
            "Aufnahme erfasst: keine Grenzwerte und keine Beschränkung. Sie enthält kein "
-           "taiwanisches Altstoffverzeichnis (TCSI) und keine IARC-Daten. Eine fehlende "
+           "taiwanisches Altstoffverzeichnis (TCSI) und keine IARC-Daten. Für Hongkong enthält sie nur die Anhänge von Cap. 595, Cap. 578, Cap. 145 und Cap. 403; die Dangerous Goods Ordinance (Cap. 295) und die Chemieabfall-Verordnung (Cap. 354C) wurden nicht geprüft. Eine fehlende "
            "Liste bedeutet „in unserer Kopie nicht gefunden“ und niemals „nicht reguliert“."),
     "id": ("Catatan cakupan: ini adalah salinan kurasi kami atas daftar regulasi, "
            "bukan umpan regulasi langsung. Untuk Taiwan memuat empat daftar pembatasan "
@@ -60,17 +60,17 @@ _REG_LIST_COVERAGE_NOTE = {
            "Terkendali) serta Standar Paparan yang Diizinkan OSHA, yang hanya mencatat "
            "keanggotaan: tanpa nilai batas dan bukan pembatasan. Tidak memuat inventaris "
            "Taiwan (TCSI) dan tidak memuat data IARC. "
-           "Daftar yang tidak cocok berarti \"tidak ditemukan dalam salinan kami\", "
+           "Untuk Hong Kong hanya memuat jadwal Cap. 595, Cap. 578, Cap. 145 dan Cap. 403; Dangerous Goods Ordinance (Cap. 295) dan peraturan limbah kimia (Cap. 354C) tidak diperiksa. Daftar yang tidak cocok berarti \"tidak ditemukan dalam salinan kami\", "
            "bukan berarti \"tidak diatur\"."),
     'ko': ('적용 범위 안내: 이것은 당사가 정리한 규제 목록 사본이며 실시간 규제 피드가 아닙니다. 대만은 제한 목록 4종(MOENV 지정 독성화학물질·관심화학물질, OSHA '
      '우선관리화학품·관제성화학품)과 OSHA 허용노출기준을 보유하며, 후자는 등재 여부만 기록하고 한도값이 없으며 제한도 아닙니다. 대만 기존화학물질 목록(TCSI)과 IARC '
-     '데이터는 포함하지 않습니다. 목록에 일치 항목이 없다는 것은 "당사 사본에서 찾지 못함"을 뜻하며, 결코 "규제 대상 아님"을 뜻하지 않습니다.'),
+     '데이터는 포함하지 않습니다. 홍콩은 Cap. 595, Cap. 578, Cap. 145, Cap. 403의 부속서만 보유하며, 위험물 조례(Cap. 295)와 화학 폐기물 규정(Cap. 354C)은 확인하지 않습니다. 목록에 일치 항목이 없다는 것은 "당사 사본에서 찾지 못함"을 뜻하며, 결코 "규제 대상 아님"을 뜻하지 않습니다.'),
     'ru': ('Примечание об охвате: это наша курируемая копия регуляторных списков, а не живой регуляторный '
      'источник. По Тайваню она содержит четыре ограничительных списка (MOENV: перечисленные токсичные '
      'и вызывающие озабоченность химические вещества; OSHA: вещества приоритетного управления и '
      'контролируемые вещества), а также стандарты допустимого воздействия OSHA, где фиксируется только '
      'факт включения: без предельных значений, и это не ограничение. Реестр существующих веществ '
-     'Тайваня (TCSI) и данные IARC не включены. Отсутствие в списке означает «не найдено в нашей '
+     'Тайваня (TCSI) и данные IARC не включены. По Гонконгу содержатся только приложения Cap. 595, Cap. 578, Cap. 145 и Cap. 403; Постановление об опасных грузах (Cap. 295) и правила о химических отходах (Cap. 354C) не проверялись. Отсутствие в списке означает «не найдено в нашей '
      'копии», а не «не регулируется».'),
     'fr': ("Note de couverture : il s'agit de notre copie organisée des listes réglementaires, et non d'un "
      'flux réglementaire en direct. Pour Taïwan, elle contient quatre listes de restriction (MOENV : '
@@ -78,14 +78,14 @@ _REG_LIST_COVERAGE_NOTE = {
      'produits chimiques à gestion prioritaire et produits chimiques contrôlés), ainsi que les normes '
      "d'exposition admissible de l'OSHA, qui n'indiquent que l'inscription : aucune valeur limite, et "
      "ce n'est pas une restriction. Elle ne contient ni l'inventaire de Taïwan (TCSI) ni de données du "
-     "CIRC (IARC). L'absence d'une liste signifie « non trouvé dans notre copie », jamais « non "
+     "CIRC (IARC). Pour Hong Kong, elle ne contient que les annexes des Cap. 595, Cap. 578, Cap. 145 et Cap. 403 ; la Dangerous Goods Ordinance (Cap. 295) et le règlement sur les déchets chimiques (Cap. 354C) ne sont pas vérifiés. L'absence d'une liste signifie « non trouvé dans notre copie », jamais « non "
      'réglementé ».'),
     'es': ('Nota de cobertura: esta es nuestra copia curada de las listas regulatorias, no una fuente '
      'regulatoria en tiempo real. Para Taiwán contiene cuatro listas de restricción (MOENV: sustancias '
      'químicas tóxicas listadas y sustancias químicas de interés; OSHA: sustancias químicas de gestión '
      'prioritaria y sustancias químicas controladas), además de las normas de exposición permisible de '
      'la OSHA, que solo registran la inclusión: sin valores límite y no constituyen una restricción. '
-     'No contiene el inventario de Taiwán (TCSI) ni datos de la IARC. Que una lista no aparezca '
+     'No contiene el inventario de Taiwán (TCSI) ni datos de la IARC. Para Hong Kong solo contiene los anexos de los Cap. 595, Cap. 578, Cap. 145 y Cap. 403; la Dangerous Goods Ordinance (Cap. 295) y el reglamento de residuos químicos (Cap. 354C) no se comprueban. Que una lista no aparezca '
      'significa «no encontrado en nuestra copia», nunca «no regulado».'),
 }
 _REG_LIST_STRINGS = {
