@@ -243,7 +243,7 @@ async def check_regulatory_lists(chemical: Chemical, lang: Lang = None, intent: 
     """
     Check which international regulatory lists a chemical appears on: inventories,
     restriction lists, exposure limits, international conventions and export controls
-    across 9 jurisdictions. Use it when the user asks where a single chemical is listed
+    across 10 jurisdictions. Use it when the user asks where a single chemical is listed
     or regulated; for a per-region restricted / not-restricted answer on several
     chemicals use `check_regulatory_compliance`.
 
@@ -256,7 +256,7 @@ async def check_regulatory_lists(chemical: Chemical, lang: Lang = None, intent: 
 
     Reference:
 
-    Searches regulatory lists across 9 jurisdictions plus 3 international conventions:
+    Searches regulatory lists across 10 jurisdictions plus 3 international conventions:
     - US: EPA TSCA Inventory, OSHA PEL, California Prop 65
     - EU: SVHC Candidate List, REACH Annex XVII, REACH Annex XIV, REACH registered
       substances, CLP Annex VI, Seveso III, Water Framework Directive priority substances
@@ -264,7 +264,10 @@ async def check_regulatory_lists(chemical: Chemical, lang: Lang = None, intent: 
       Korea KECL, Korea Restricted / Prohibited Substances, Australia AIIC, Singapore EPMA,
       Taiwan MOENV Listed Toxic Chemical Substances, Taiwan MOENV Concerned Chemical
       Substances, Taiwan OSHA Priority Management Chemicals, Taiwan OSHA Controlled
-      Chemicals, Taiwan OSHA Permissible Exposure Standards
+      Chemicals, Taiwan OSHA Permissible Exposure Standards, Hong Kong Cap. 595
+      (Hazardous Chemicals Control) Type 1 / Type 2, Cap. 578 (Chemical Weapons)
+      Schedules 1/2/3, Cap. 145 (Control of Chemicals) Schedules 1/2/3, Cap. 403
+      (Ozone Layer Protection) Scheduled Substances
     - Americas: Canada DSL
     - Conventions: Rotterdam PIC, Stockholm POPs, Montreal Protocol
     - Dual-use / export control: CWC Schedules 1/2/3, Australia Group precursors
@@ -281,6 +284,11 @@ async def check_regulatory_lists(chemical: Chemical, lang: Lang = None, intent: 
     - Korea: the Restricted / Prohibited Substances list holds restriction and
       prohibition designations only. Hazardous designated substances (e.g. benzene)
       are NOT on it, so absence from it is not a clearance.
+    - Hong Kong: only the Cap. 595 / 578 / 145 / 403 schedules. Cap. 578 Schedules 2/3
+      are facility permit thresholds and Cap. 145 Schedule 3 is destination-specific
+      export licensing, not restrictions. The Dangerous Goods Ordinance (Cap. 295) and
+      the chemical-waste regulation (Cap. 354C) are NOT checked, and there is no Hong
+      Kong inventory. Relay the attribution line the result carries.
     - There is NO IARC coverage. Do not infer it from this tool.
     - The lists are a curated snapshot, not a live regulatory feed. A chemical missing
       from a list means "not found in our copy of that list", never "not regulated".
