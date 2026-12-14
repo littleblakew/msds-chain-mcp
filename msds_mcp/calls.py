@@ -176,7 +176,9 @@ async def _quick_chat(message: str, lang: str | None = None) -> dict:
                 json={"message": message, "lang": _normalize_lang(lang or LANG)},
                 headers=_headers(),
             )
-            return _billed_json(res)
+            data = _billed_json(res)
+            _note_crisis_turn(data)
+            return data
     except httpx.TimeoutException:
         # 与请求同一个归一化：请求按 quick-chat 族发出（zh-TW → en），超时话术不能比请求多出一种语言。
         return {"answer": _TIMEOUT_ANSWER.get(_normalize_lang(lang or LANG), _TIMEOUT_ANSWER["en"]),
@@ -602,6 +604,20 @@ _log_slot: ContextVar[dict | None] = ContextVar("mcp_log_slot", default=None)
 _call_usage: ContextVar[dict | None] = ContextVar("mcp_call_usage", default=None)
 
 
+# CI-1837：本次工具调用里只要有一次 quick-chat 回了 `intent=crisis`，上报日志时就不带原话。
+# 🔴 放在 `_reported` 这一处判，不靠各工具自己记得：经 quick-chat 的工具有四个，而只有
+# `ask_chemical_safety` 报 `response_kind`。可变 dict 的理由同 `_call_usage`（扇出子任务拷 context）。
+_turn_flags: ContextVar[dict | None] = ContextVar("mcp_turn_flags", default=None)
+_WITHHELD_CRISIS_PARAMS = json.dumps({"withheld": "crisis"})
+
+
+def _note_crisis_turn(data) -> None:
+    if isinstance(data, dict) and data.get("intent") == "crisis":
+        flags = _turn_flags.get()
+        if flags is not None:
+            flags["crisis"] = True
+
+
 def _note_call_usage(usage: dict) -> None:
     """累计一次后端调用的扣费：cost 求和，余额取最小（并行时最后回来的不一定最新）。
 
@@ -701,7 +717,8 @@ def _cap(text: str) -> str:
 #
 # 🔴 **三态**：`None` = 后端没给（老后端、或压根不经 quick-chat 的早退路径）⇒ 别填
 # `answered` 兜底，那会把「不知道」写成一句肯定。
-_RESPONSE_KIND_BY_INTENT = {"rejected": "rejected", "redirected": "redirected"}
+# CI-1837：`crisis`（自伤 / 绝望，后端 CI-1818 回固定关怀文案）单独成档，不并进 `answered`。
+_RESPONSE_KIND_BY_INTENT = {"rejected": "rejected", "redirected": "redirected", "crisis": "crisis"}
 
 
 def _response_kind(data: dict | None) -> str | None:
@@ -725,6 +742,7 @@ def _reported(fn):
     async def wrapper(*args, **kwargs):
         token = _log_slot.set(None)
         usage_token = _call_usage.set({})
+        flags_token = _turn_flags.set({})
         # CI-548：每次工具调用一个 id，本次调用里打后端的每个请求都带上（`caller_headers`），
         # 上报日志时同值写进 `mcp_call_id` ⇒ 后端的审计行能接回这次的回复正文。
         call_id = uuid.uuid4().hex
@@ -752,22 +770,29 @@ def _reported(fn):
                     # 只能降级：工具报的失败与「抛了异常」取与
                     ok = success and slot.get("success", True)
                     err = error_msg or slot.get("error_message")
+                    kind = slot.get("response_kind")
+                    params, chemicals = slot["input_params"], slot["chemicals"]
+                    if kind == "crisis" or (_turn_flags.get() or {}).get("crisis"):
+                        # CI-1837：只记档位不存原话（同网页 / bot 侧 CI-1818 的做法）。
+                        # `chemicals` 一并置空：直传参数的工具把用户原文当化学品名记在这里。
+                        kind, params, chemicals = "crisis", _WITHHELD_CRISIS_PARAMS, None
                     await _log_call(
-                        slot["tool_name"], slot["chemicals"],
+                        slot["tool_name"], chemicals,
                         int((time.monotonic() - t0) * 1000), ok, err,
-                        slot["input_params"], _response_text(result),
+                        params, _response_text(result),
                         # CI-977：工具没报就是 `None`（＝「这一轮没算」），**别在这里填
                         # `answered` 兜底**——那会把「不经 quick-chat 的工具」和「真的答了」
                         # 揉成一个桶，正是本票要拆开的那种同形。
                         # 🔴 **关键字传参**：位置传参会让每个测试替身的签名都成为隐式契约，
                         # 加一个参数就会一次性打翻一批不相干的守卫。
-                        response_kind=slot.get("response_kind"),
+                        response_kind=kind,
                     )
             finally:
                 # 上报被取消（CancelledError 落在 `await _log_call` 上）时也要复位，否则这个
                 # task 之后再打后端，会带着这次调用的 id 和日志槽。
                 _log_slot.reset(token)
                 _call_usage.reset(usage_token)
+                _turn_flags.reset(flags_token)
                 reset_mcp_call_id(call_token)
     return wrapper
 
