@@ -757,9 +757,9 @@ def _reported(fn):
             # CI-1661：`💳` 那行同理挂在这里——此前只有 6 个判断类工具自己补，查询类
             # （`get_sds_section` 每次 1 credit）不说，模型一问并行几十次、一次烧光每日额度。
             # CI-1725：管制披露同理挂在这里（后端已在所有落点给 `precursor_disclosure`）。
-            # CI-1856：`display_notices`（数据许可要求的署名）同理。
-            result = _drop_card_views(_relay_language_note(_relay_display_notices(
-                _append_call_usage(_relay_precursor_disclosure(await fn(*args, **kwargs))))))
+            # CI-1856：`display_notices`（数据许可要求的署名）同理；先于管制披露补，让管制披露留在最前。
+            result = _drop_card_views(_relay_language_note(_append_call_usage(
+                _relay_precursor_disclosure(_relay_display_notices(await fn(*args, **kwargs))))))
             return result
         except Exception as e:  # noqa: BLE001 — 记完再抛，行为不变
             success, error_msg = False, _error_text(e)
@@ -1338,6 +1338,8 @@ def _display_notices_in(node) -> list[str]:
     def walk(n):
         if isinstance(n, dict):
             notices = n.get("display_notices")
+            if isinstance(notices, str):
+                notices = [notices]
             for notice in notices if isinstance(notices, list) else []:
                 if isinstance(notice, str) and notice.strip() and notice not in out:
                     out.append(notice)
@@ -1365,11 +1367,17 @@ def _relay_display_notices(result):
     # 首块不是文本就放过（同 `_relay_language_note`：返回形状是对外契约）。
     if not content or not isinstance(content[0], TextContent):
         return result
-    notices = _display_notices_in(sc)
+    try:
+        notices = _display_notices_in(sc)
+    except Exception:  # noqa: BLE001 —— 声明收集失败不许吃掉用户要的答案
+        logger.warning("CI-1856 display_notices relay failed", exc_info=True)
+        return result
     if not notices:
         return result
-    block = _DISPLAY_NOTICES_DIRECTIVE + "\n".join(f"> {n}" for n in notices) + "\n\n"
-    if content[0].text.startswith(block):
+    # 每一行都加引用符：声明里有换行时，后半段不能掉出引用块变成可改写的正文。
+    block = _DISPLAY_NOTICES_DIRECTIVE + "\n".join(
+        "\n".join(f"> {ln}" for ln in n.splitlines()) for n in notices) + "\n\n"
+    if block in content[0].text:
         return result
     return CallToolResult(
         content=[TextContent(type="text", text=block + content[0].text)] + content[1:],

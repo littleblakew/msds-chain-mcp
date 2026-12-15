@@ -13,7 +13,10 @@ The backend hangs the key at different depths: top level of `/regulatory-lists`,
 | `test_sds_draft_relays_section_15_notice` | stop recursing into dicts (the compliance test goes red too) |
 | `test_notice_already_in_body_is_still_relayed` | skip notices already present in the body (a change to add, not to remove) |
 | `test_no_notices_leaves_text_untouched` | prepend the directive unconditionally |
-| `test_relay_is_idempotent` | drop the `startswith(block)` check |
+| `test_relay_is_idempotent` | check only `startswith(block)` (another relay prepends above it) |
+| `test_precursor_disclosure_stays_on_top` | apply the display_notices relay after the precursor relay |
+| `test_every_line_of_a_multiline_notice_is_quoted` | quote only the first line of a notice |
+| `test_bare_string_is_accepted` | drop the `isinstance(notices, str)` branch |
 """
 import asyncio
 
@@ -105,3 +108,34 @@ def test_relay_is_idempotent():
                          structured_content={"x": [{"display_notices": [_NOTICE]}]})
     once = server._relay_display_notices(res)
     assert server._relay_display_notices(once) is once
+    # Another relay (language note) may already sit above the block.
+    above = CallToolResult(content=[TextContent(type="text", text="[language] x\n\n" + _text(once))],
+                           structured_content=once.structured_content)
+    assert server._relay_display_notices(above) is above
+
+
+def test_precursor_disclosure_stays_on_top(monkeypatch):
+    entry = {"cas": "67-64-1", "query_name": "acetone", "matched_name": "Acetone",
+             "regime": "drug_precursor", "tier": "DEA List II", "authority": "US DEA",
+             "note": "", "statement": "ZZ-PRECURSOR statement."}
+
+    async def fake(chemical, lang=None):
+        return {"chemical": chemical, "cas": "67-64-1", "count": 0, "lists": [],
+                "display_notices": [_NOTICE], "precursor_disclosure": [entry]}
+    monkeypatch.setattr(server, "_direct_regulatory_lists", fake)
+    text = _text(asyncio.run(server.check_regulatory_lists(chemical="acetone")))
+    assert text.startswith("[precursor]"), text[:200]
+    assert text.index("ZZ-PRECURSOR") < text.index(_DIRECTIVE_HEAD) < text.index(_NOTICE)
+
+
+def test_every_line_of_a_multiline_notice_is_quoted():
+    res = CallToolResult(content=[TextContent(type="text", text="body")],
+                         structured_content={"display_notices": ["ZZ-A\nZZ-B"]})
+    out = _text(server._relay_display_notices(res))
+    assert "> ZZ-A\n> ZZ-B" in _top_block(out)
+
+
+def test_bare_string_is_accepted():
+    res = CallToolResult(content=[TextContent(type="text", text="body")],
+                         structured_content={"display_notices": _NOTICE})
+    assert f"> {_NOTICE}" in _top_block(_text(server._relay_display_notices(res)))
