@@ -757,8 +757,9 @@ def _reported(fn):
             # CI-1661：`💳` 那行同理挂在这里——此前只有 6 个判断类工具自己补，查询类
             # （`get_sds_section` 每次 1 credit）不说，模型一问并行几十次、一次烧光每日额度。
             # CI-1725：管制披露同理挂在这里（后端已在所有落点给 `precursor_disclosure`）。
-            result = _drop_card_views(_relay_language_note(
-                _append_call_usage(_relay_precursor_disclosure(await fn(*args, **kwargs)))))
+            # CI-1856：`display_notices`（数据许可要求的署名）同理；先于管制披露补，让管制披露留在最前。
+            result = _drop_card_views(_relay_language_note(_append_call_usage(
+                _relay_precursor_disclosure(_relay_display_notices(await fn(*args, **kwargs))))))
             return result
         except Exception as e:  # noqa: BLE001 — 记完再抛，行为不变
             success, error_msg = False, _error_text(e)
@@ -1304,6 +1305,82 @@ def _relay_precursor_disclosure(result):
         content=[TextContent(type="text",
                              text=_PRECURSOR_DIRECTIVE + "\n".join(block) + "\n"
                                   + content[0].text)] + content[1:],
+        structured_content=sc,
+        is_error=bool(getattr(result, "is_error", False)),
+        meta=getattr(result, "meta", None),
+    )
+
+
+# ---------------------------------------------------------------------------
+# CI-1856：后端的 `display_notices`（必须原样显示的声明）搬到**文本面**（所有工具，一处）
+# ---------------------------------------------------------------------------
+# 后端把它挂在响应的任意一层：`/regulatory-lists` 顶层、`/sds-draft` 的 `sections["15"]`、
+# `/compliance` 的每个 `region_results[]` 行。命中香港清单时那是数据来源的署名，属于许可条件，
+# 不是可选的说明 ⇒ 判「要不要显示」只看后端给没给，这里不按 region 再写一份条件。
+# 🔴 按键名递归找（同后端 `display_notices.notice_holders`）：新端点把它挂在哪一层都收得到，
+# 不必逐渲染器补一行。
+# 🔴 放在最前并配一句不许改写的指令，理由同 `_relay_precursor_disclosure`：客户端模型会重写
+# 工具输出，靠后的内容会在总结时被丢掉。
+# 🔴 标签别用 `[notice]`：起草 / 校验工具的描述要求把载荷里的 `notice`（草稿免责那句）放最前，
+# 撞名会让模型把署名当成那一句。内容也不全是署名（合规行里还有范围说明），措辞保持中性。
+_DISPLAY_NOTICES_DIRECTIVE = (
+    "[display_notices] The statement(s) below must be shown to the user word for word, in "
+    "the language they are written in, whenever you use this result (for example at the "
+    "end of your answer). They are required by the data source's terms or limit how the "
+    "result may be read: do not translate, shorten, paraphrase or drop them.\n"
+)
+
+
+def _display_notices_in(node) -> list[str]:
+    """`node` 里全部 `display_notices`，深度优先、去重、保序。"""
+    out: list[str] = []
+
+    def walk(n):
+        if isinstance(n, dict):
+            notices = n.get("display_notices")
+            if isinstance(notices, str):
+                notices = [notices]
+            for notice in notices if isinstance(notices, list) else []:
+                if isinstance(notice, str) and notice.strip() and notice not in out:
+                    out.append(notice)
+            for k, v in n.items():
+                if k != "display_notices":
+                    walk(v)
+        elif isinstance(n, list):
+            for v in n:
+                walk(v)
+    walk(node)
+    return out
+
+
+def _relay_display_notices(result):
+    """文本面最前面补上后端要求原样显示的声明。没有这个键时**一个字节都不改**。
+
+    🔴 正文里已经有这句（§15 的 `scope_note`、合规行的 `details` 都含署名）也照样补：
+    缺的不是字，是「不许改写」那条指令——客户端模型总结时会把埋在正文里的这句改写或丢掉。
+    幂等只防同一块被补两次。
+    """
+    sc = getattr(result, "structured_content", None)
+    if not isinstance(sc, dict):
+        return result
+    content = list(getattr(result, "content", None) or [])
+    # 首块不是文本就放过（同 `_relay_language_note`：返回形状是对外契约）。
+    if not content or not isinstance(content[0], TextContent):
+        return result
+    try:
+        notices = _display_notices_in(sc)
+    except Exception:  # noqa: BLE001 —— 声明收集失败不许吃掉用户要的答案
+        logger.warning("CI-1856 display_notices relay failed", exc_info=True)
+        return result
+    if not notices:
+        return result
+    # 每一行都加引用符：声明里有换行时，后半段不能掉出引用块变成可改写的正文。
+    block = _DISPLAY_NOTICES_DIRECTIVE + "\n".join(
+        "\n".join(f"> {ln}" for ln in n.splitlines()) for n in notices) + "\n\n"
+    if block in content[0].text:
+        return result
+    return CallToolResult(
+        content=[TextContent(type="text", text=block + content[0].text)] + content[1:],
         structured_content=sc,
         is_error=bool(getattr(result, "is_error", False)),
         meta=getattr(result, "meta", None),
