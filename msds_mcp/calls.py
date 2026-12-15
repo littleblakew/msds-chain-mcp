@@ -1321,11 +1321,13 @@ def _relay_precursor_disclosure(result):
 # 不必逐渲染器补一行。
 # 🔴 放在最前并配一句不许改写的指令，理由同 `_relay_precursor_disclosure`：客户端模型会重写
 # 工具输出，靠后的内容会在总结时被丢掉。
+# 🔴 标签别用 `[notice]`：起草 / 校验工具的描述要求把载荷里的 `notice`（草稿免责那句）放最前，
+# 撞名会让模型把署名当成那一句。内容也不全是署名（合规行里还有范围说明），措辞保持中性。
 _DISPLAY_NOTICES_DIRECTIVE = (
-    "[notice] The statement(s) below must be shown to the user word for word, in the "
-    "language they are written in, whenever you use this result (for example at the end "
-    "of your answer). They are source attributions required by the data licence: do not "
-    "translate, shorten, paraphrase or drop them.\n"
+    "[display_notices] The statement(s) below must be shown to the user word for word, in "
+    "the language they are written in, whenever you use this result (for example at the "
+    "end of your answer). They are required by the data source's terms or limit how the "
+    "result may be read: do not translate, shorten, paraphrase or drop them.\n"
 )
 
 

@@ -6,12 +6,12 @@ The backend hangs the key at different depths: top level of `/regulatory-lists`,
 `sections["15"]` of `/sds-draft`, every `region_results[]` row of `/compliance`. The relay in
 `_reported` finds it by key name at any depth, so the three tools below need no code of their own.
 
-| guard | smallest change that turns it red |
+| guard | smallest change that turns it red (each one run) |
 |---|---|
-| `test_regulatory_lists_relays_top_level_notice` | drop `_relay_display_notices(...)` from `_reported` |
+| the three tool tests | drop `_relay_display_notices(...)` from `_reported` |
 | `test_compliance_relays_row_notices_once` | stop recursing into lists, or drop the de-duplication |
-| `test_sds_draft_relays_section_15_notice` | stop recursing into dicts |
-| `test_notice_already_in_body_is_still_relayed` | skip notices already present in the body |
+| `test_sds_draft_relays_section_15_notice` | stop recursing into dicts (the compliance test goes red too) |
+| `test_notice_already_in_body_is_still_relayed` | skip notices already present in the body (a change to add, not to remove) |
 | `test_no_notices_leaves_text_untouched` | prepend the directive unconditionally |
 | `test_relay_is_idempotent` | drop the `startswith(block)` check |
 """
