@@ -85,9 +85,8 @@ TOOL_COUNT_PATTERNS = [
 
 # --- Primary endpoint + transport -----------------------------------------
 # The recommended (streamable) connect endpoint. Changing it here and running
-# scripts/release.sh restamps every advertised `.../mcp` URL below. The legacy
-# `/sse` fallback URLs are intentionally NOT stamped — the hosted gateway keeps
-# dual transport live, so those references stay put on purpose.
+# scripts/release.sh restamps every advertised `.../mcp` URL below. The hosted
+# server serves no other transport (`/sse` answers 410), so nothing else is stamped.
 PRIMARY_ENDPOINT = "https://mcp.lagentbot.com/mcp"
 
 # Structured manifests carrying a machine-readable MCP-server block ({url,type}).

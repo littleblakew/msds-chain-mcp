@@ -94,3 +94,24 @@ def test_create_audit_session_gates_on_caller_credential(monkeypatch):
         assert "sess-test" in out
 
     asyncio.run(run())
+
+
+def test_duplicate_credential_headers_resolve_like_the_edge():
+    """A header sent twice must resolve to the credential the edge authenticated, or the
+    edge checks one key while the tools forward another to the backend."""
+    from starlette.datastructures import Headers
+
+    import edge
+    from identity_middleware import IdentityMiddleware
+
+    seen = {}
+
+    async def inner(scope, receive, send):
+        seen["cred"] = get_caller_credential()
+
+    for raw in ([(b"x-api-key", b"sk-msds-first"), (b"x-api-key", b"sk-msds-second")],
+                [(b"authorization", b"Bearer first"), (b"authorization", b"Bearer second")]):
+        scope = {"type": "http", "headers": raw}
+        asyncio.run(IdentityMiddleware(inner)(scope, None, None))
+        checked, _ = edge.presented_credential(Headers(scope=scope))
+        assert seen["cred"] == checked, (raw, seen["cred"], checked)

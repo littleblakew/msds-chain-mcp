@@ -42,4 +42,4 @@ python -m pytest tests/contract/test_version.py -q   # 改了 VERSION / 清单�
 - 🔴 **`release.yml` 必须跑在 GitHub-hosted runner**（`ubuntu-latest`）：npm 的 provenance 拒绝 self-hosted。npm 发布走 OIDC trusted publishing，**别给它加 `NODE_AUTH_TOKEN`**，token 存在时 npm 会优先用它并失败。
 - 🔴 `scripts/refresh_backend_surface.py` 在**写盘前**裁掉后端内部面，只留本仓真的调用的 `/api/v2` 端点。**别绕过它手工复制后端导出**，公开仓的历史删不掉。
 - 工具的返回文本和描述是对外契约：改措辞、参数名、必填项，先看 `tests/contract/test_description_matches_payload.py` 与工具面守卫，别只改 `server.py`。
-- 单副本约束：SSE 传输有状态，`deploy.yml` 把实例固定为 `min=max=1` 并开 sticky sessions。改成多副本之前先想清楚 `/messages/` 会不会 404。
+- 🔴 **进程里不许存跨请求的会话状态**：`/mcp` 是无状态 streamable HTTP（`stateless_http=True`），Prod 可以多副本，同一客户端的相邻请求可能落在不同副本上。SSE 传输（`/sse`、`/messages`）已下线，hosted edge 回 410。工具要的每次调用状态放 contextvar（`request_identity`、`msds_mcp/calls.py`）；别加 sampling / elicitation 这类服务端反向请求，无状态下它们没有回程。副本数归基础设施配置，`deploy.yml` 只换镜像。
