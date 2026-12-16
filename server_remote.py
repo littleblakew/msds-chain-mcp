@@ -9,9 +9,12 @@ process, so any replica can answer any request and the app can run more than one
     - Clients on the 2026-07-28 protocol are per-request by design.
     - Clients on the older handshake versions get `stateless_http=True`: initialize
       returns no `Mcp-Session-Id`, and every POST is served by a fresh transport.
-      What that gives up: server-to-client requests (sampling, elicitation) and the
-      standalone GET stream. No tool uses either; all per-call state lives in
-      request-scoped contextvars (`request_identity`, `msds_mcp.calls`).
+      What that gives up: server-to-client requests (sampling, elicitation), and a
+      `notifications/cancelled` sent in a later POST, which no longer reaches the call
+      it names (that call runs to completion). No tool uses server-to-client requests;
+      all per-call state lives in request-scoped contextvars (`request_identity`,
+      `msds_mcp.calls`). A GET still opens a stream, as before, but nothing is ever
+      sent on it.
     - The legacy SSE transport (/sse + /messages) is not served: its session lives in
       the process that opened the GET stream, which a second replica cannot reach.
 
