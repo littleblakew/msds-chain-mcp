@@ -1,22 +1,21 @@
 """
-MSDS Chain MCP Server — Remote (HTTP SSE / Streamable HTTP)
+MSDS Chain MCP Server — Remote (Streamable HTTP)
 
 Runs as a web server (uvicorn) instead of stdio, so external clients can
 connect over HTTPS without running the server locally.
 
-Transport strategy (PATH A — single-process dual-mount):
-    Both transports are served concurrently from one process:
-      - /mcp          → Streamable HTTP (primary; Copilot Studio, new clients)
-      - /sse          → SSE (compatibility; legacy clients, Hermes MCP bridge)
-      - /messages     → SSE message posting endpoint
+Transport: Streamable HTTP on /mcp, stateless. No transport keeps a session in this
+process, so any replica can answer any request and the app can run more than one replica.
+    - Clients on the 2026-07-28 protocol are per-request by design.
+    - Clients on the older handshake versions get `stateless_http=True`: initialize
+      returns no `Mcp-Session-Id`, and every POST is served by a fresh transport.
+      What that gives up: server-to-client requests (sampling, elicitation) and the
+      standalone GET stream. No tool uses either; all per-call state lives in
+      request-scoped contextvars (`request_identity`, `msds_mcp.calls`).
+    - The legacy SSE transport (/sse + /messages) is not served: its session lives in
+      the process that opened the GET stream, which a second replica cannot reach.
 
-    MSDS_MCP_TRANSPORT is kept for backward compatibility but is ignored at
-    runtime — both transports are always active.
-
-    Implementation note: routes from both MCPServer transport sub-apps are
-    merged into a single outer Starlette app so that the streamable-http
-    lifespan (task-group init) propagates correctly to all routes without
-    the sub-app lifespan-propagation gap that appears when using Mount().
+    MSDS_MCP_TRANSPORT is kept for backward compatibility but is ignored.
 
 Usage:
     MSDS_API_KEY=sk-msds-xxx python server_remote.py
@@ -74,24 +73,18 @@ async def health(request: Request) -> JSONResponse:
 
 
 # ---------------------------------------------------------------------------
-# Build both transport sub-apps from the same MCPServer instance, then merge
-# their routes into a single outer Starlette app.
+# Build the transport sub-app, then merge its routes into an outer Starlette app.
 #
-# We do NOT use mcp._custom_starlette_routes (which bakes routes into one
+# We do NOT use mcp._custom_starlette_routes (which bakes routes into the
 # transport app) because we need the custom routes on the outer app, and we
 # do NOT use Mount() because Starlette's Mount strips path prefixes before
-# dispatching, which breaks the transport apps' internally-registered paths
-# (/mcp, /sse, /messages).
-#
-# Instead we extract the Route/Mount objects from each transport app and
-# combine them with our custom routes into one top-level router. The
-# streamable-http lifespan drives startup so the task-group initialises
-# before any requests arrive on either transport.
+# dispatching, which breaks the transport app's internally-registered /mcp.
+# The streamable-http lifespan drives startup so its task group initialises
+# before any request arrives.
 # ---------------------------------------------------------------------------
 # mcp 2.x moved `transport_security` off the server ctor and onto each transport app,
-# so it has to be passed here — once per transport, and it is NOT optional. Both
-# builders take `host="127.0.0.1"` as default and auto-enable DNS rebinding protection
-# when `transport_security is None and host in (127.0.0.1, localhost, ::1)`, pinning
+# so it has to be passed here, and it is NOT optional. The builder takes
+# `host="127.0.0.1"` as default and auto-enables DNS rebinding protection when `transport_security is None and host in (127.0.0.1, localhost, ::1)`, pinning
 # allowed_hosts to localhost only. Behind the Container Apps ingress the inbound Host
 # header is our public domain, so omitting this would reject every real request.
 # Auth is at the gateway, not here.
@@ -112,8 +105,8 @@ _MAX_BODY_BYTES = (_srv._MAX_INLINE_PDF_BYTES * 4) // 3 + 262_144  # base64 膨�
 _streamable_app = mcp.streamable_http_app(
     transport_security=_no_dns_rebinding,
     max_request_body_size=_MAX_BODY_BYTES,
+    stateless_http=True,   # see the module docstring: any replica serves any request
 )   # registers /mcp
-_sse_app = mcp.sse_app(transport_security=_no_dns_rebinding)   # registers /sse + /messages
 
 _routes: list = [
     Route("/health", health, methods=["GET"]),
@@ -121,7 +114,6 @@ _routes: list = [
 
 # Merge transport routes (preserves the handler references built by MCPServer).
 _routes.extend(_streamable_app.router.routes)   # /mcp
-_routes.extend(_sse_app.router.routes)           # /sse, /messages
 
 # Build the combined application.
 app = Starlette(
@@ -160,9 +152,7 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 
 if __name__ == "__main__":
-    features = ["streamable-http /mcp (primary)", "sse /sse (compat)"]
-
-    print(f"MSDS Chain MCP Server ({', '.join(features)}) on {HOST}:{PORT}",
+    print(f"MSDS Chain MCP Server (stateless streamable-http /mcp) on {HOST}:{PORT}",
           file=sys.stderr)
 
     # mcp 2.x dropped host/port from Settings; they were never read by the SDK on this

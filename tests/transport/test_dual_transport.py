@@ -1,12 +1,12 @@
-"""Smoke tests for dual-transport (Streamable HTTP + SSE) setup in server_remote.py.
+"""Smoke tests for the transport setup in server_remote.py.
 
-PATH A (single-process dual-mount) is used: both /mcp (streamable-http) and
-/sse (SSE compat) are served by the same app instance.
+Only stateless streamable HTTP (/mcp) is served, so any replica can answer any request.
 
 Tests verify:
   - /health is reachable (custom route on the outer app)
   - /mcp exists (streamable-http; 4xx on bare request is expected — not 404)
-  - /sse exists (SSE; 405 on wrong-method POST is expected — not 404)
+  - the legacy SSE transport is not served
+  - an older-handshake client gets no session id and needs none on later requests
   - IdentityMiddleware is wired (no crash; contextvar populated without error)
 
 Implementation note: the StreamableHTTPSessionManager can only run() once per
@@ -57,16 +57,44 @@ def test_transport_endpoint_present(live_client):
     )
 
 
-def test_sse_endpoint_present(live_client):
-    """SSE endpoint /sse must exist (not 404).
+def test_sse_transport_not_served():
+    """The SSE transport keeps its session in the process that opened the stream, so a
+    second replica answers its `/messages/` with 404. It must stay off for the app to run
+    more than one replica (the hosted edge answers these paths with 410)."""
+    from server_remote import app
+    paths = {getattr(r, "path", None) for r in app.routes}
+    assert not paths & {"/sse", "/messages", "/messages/"}, sorted(p for p in paths if p)
 
-    Sending a POST (wrong method) to /sse returns 405 Method Not Allowed,
-    confirming the route is registered without opening a streaming connection.
-    """
-    r = live_client.post("/sse", json={})
-    assert r.status_code != 404, (
-        f"Expected /sse to exist (route registered), got 404 (status={r.status_code})"
-    )
+
+_LEGACY = "2025-06-18"
+_LEGACY_HEADERS = {"Content-Type": "application/json",
+                   "Accept": "application/json, text/event-stream"}
+
+
+def _rpc(r):
+    if "text/event-stream" in r.headers.get("content-type", ""):
+        for line in r.text.splitlines():
+            if line.startswith("data:"):
+                return json.loads(line[5:])
+    return r.json()
+
+
+def test_legacy_handshake_is_stateless(live_client):
+    """Clients on the older handshake versions used to get an `Mcp-Session-Id` bound to
+    this process, and every later request had to come back to it. Stateless, initialize
+    hands out no id and a request without one is served: that is what lets a different
+    replica answer the next request of the same client."""
+    init = live_client.post("/mcp", headers=_LEGACY_HEADERS, json={
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {"protocolVersion": _LEGACY, "capabilities": {},
+                   "clientInfo": {"name": "t", "version": "0"}}})
+    assert init.status_code == 200, init.text[:300]
+    assert "mcp-session-id" not in init.headers, dict(init.headers)
+
+    r = live_client.post("/mcp", headers={**_LEGACY_HEADERS, "MCP-Protocol-Version": _LEGACY},
+                         json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    assert r.status_code == 200, r.text[:300]
+    assert _rpc(r)["result"]["tools"], "tools/list without a session id returned no tools"
 
 
 def test_identity_middleware_wired(live_client):

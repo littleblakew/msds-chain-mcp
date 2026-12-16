@@ -10,8 +10,7 @@ This is a remote MCP (Model Context Protocol) server providing **27 tools** for 
 ```bash
 claude mcp add msds-chain --transport http https://mcp.lagentbot.com/mcp
 ```
-Then run `/mcp` and authenticate (browser sign-in). The legacy SSE endpoint
-(`--transport sse https://mcp.lagentbot.com/sse`) still works for SSE-only clients.
+Then run `/mcp` and authenticate (browser sign-in).
 
 **claude.ai (Web):** Search "msds-chain" in Settings > Plugins.
 

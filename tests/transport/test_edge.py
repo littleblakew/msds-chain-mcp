@@ -15,6 +15,7 @@ Mutations (each turns at least one test red):
   · dedup the funnel on the credential again                  → test_refreshed_key_is_not_a_new_first_call
   · drop the user agent from `_funnel_identity`               → test_second_client_app_gets_its_own_entry
   · stop passing `uid` at the `record_funnel` call site       → test_refreshed_key_is_not_a_new_first_call
+  · route `/sse` back to the gated MCP app                     → test_sse_paths_answer_410_and_are_logged
 """
 import asyncio
 import json
@@ -397,3 +398,26 @@ def test_client_ip_probe_is_passed_through(backend):
             return await c.get("/health/client-ip")
     assert _run(go()).status_code == 200
     assert backend.calls[-1][1] == "https://backend.test/health/client-ip"
+
+
+def test_sse_paths_answer_410_and_are_logged(backend, caplog):
+    """The SSE transport is retired: its paths must not reach the MCP app (a second
+    replica would 404 the session anyway), must say where to go instead, and must still
+    leave one `mcp_client` line so stragglers can be counted."""
+    caplog.set_level(logging.INFO, logger="msds_mcp.edge")
+    inner = _Inner()
+
+    async def go():
+        async with _client(inner) as c:
+            return (await c.get("/sse", headers={"X-API-Key": KEY}),
+                    await c.post("/messages/?session_id=x", content=_rpc("tools/list")),
+                    await c.get("/.well-known/oauth-protected-resource/sse"))
+    sse, post, prm = _run(go())
+    assert sse.status_code == 410 and post.status_code == 410
+    assert "https://mcp.test/mcp" in sse.text
+    assert inner.seen == [] and backend.calls == []
+    assert prm.status_code == 404
+    lines = [json.loads(r.getMessage()[len("mcp_client "):]) for r in caplog.records
+             if r.getMessage().startswith("mcp_client ")]
+    assert [(f["leg"], f["auth"]) for f in lines] == [("sse-open", "retired"), ("sse-post", "retired")]
+    assert lines[0]["cred_fp"] == edge.credential_fingerprint(KEY)

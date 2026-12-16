@@ -6,15 +6,18 @@ deployment turns it on when this process is the one facing the internet.
 What it does, per request path:
   /oauth/*, /.well-known/oauth-authorization-server
         passed through unchanged to the backend, which is the authorization server
-  /.well-known/oauth-protected-resource[/mcp|/sse]
+  /.well-known/oauth-protected-resource[/mcp]
         RFC 9728 document naming that authorization server
   /.well-known/openai-apps-challenge
         ownership token for the OpenAI apps directory
-  /mcp, /sse, /messages
+  /mcp
         requires a credential the backend accepts; otherwise 401 with a
         `WWW-Authenticate` that tells the client where to re-authorize. Each request
         writes one `mcp_client` log line, and first use of tools / prompts per
         credential becomes an onboarding-funnel event.
+  /sse, /messages
+        the retired SSE transport: 410 naming the /mcp endpoint, and one `mcp_client`
+        line (leg `sse-open` / `sse-post`, auth `retired`) so stragglers stay countable.
 
 Credentials are never logged. Log lines carry only a sha256 prefix of a credential,
 which identifies "the same key as last time" without being usable as one.
@@ -66,7 +69,7 @@ _CLIENT_IP_PATH = "/health/client-ip"
 _FORWARD_HEADERS = {"content-type", "accept", "accept-language", "user-agent", "origin",
                     "referer", "x-forwarded-for", "x-forwarded-proto"}
 _PRM_PATH = "/.well-known/oauth-protected-resource"
-_RESOURCE_PATHS = ("/mcp", "/sse")
+_RESOURCE_PATHS = ("/mcp",)
 _CHALLENGE_PATH = "/.well-known/openai-apps-challenge"
 
 # RFC 9110 §7.6.1: these belong to one hop. Forwarding `transfer-encoding: chunked`
@@ -388,6 +391,26 @@ async def _respond(send: Send, status: int, body: bytes,
     await send({"type": "http.response.body", "body": body})
 
 
+_SSE_RETIRED_BODY = (
+    "The SSE transport (/sse, /messages) has been retired. Connect with streamable HTTP "
+    "at {base}/mcp instead.\n")
+
+
+async def _sse_retired(scope: Scope, send: Send, path: str) -> None:
+    """410 for the retired SSE paths, plus the same `mcp_client` line other legs write.
+
+    The SSE transport kept its session in the process that opened the GET stream, which
+    a second replica cannot reach, so it is no longer served. The credential is not
+    checked: nothing behind this path runs, and the response says the same to anyone.
+    """
+    headers = Headers(scope=scope)
+    cred, how = presented_credential(headers)
+    log_client(headers, None, "sse-open" if path == "/sse" else "sse-post",
+               "retired", how, cred, None)
+    body = _SSE_RETIRED_BODY.format(base=_canonical_base()).encode()
+    await _respond(send, 410, body, [(b"content-type", b"text/plain; charset=utf-8")])
+
+
 _CAPTURE_LIMIT = 65536
 
 
@@ -417,18 +440,17 @@ class EdgeMiddleware:
             return await _respond(send, 200, token.encode(),
                                   [(b"content-type", b"text/plain; charset=utf-8")])
         # CORS preflight carries no credential by design; CORSMiddleware answers it.
-        if scope["method"] != "OPTIONS" and (path in ("/mcp", "/sse") or path.startswith("/messages")):
+        if scope["method"] != "OPTIONS" and (path == "/sse" or path.startswith("/messages")):
+            return await _sse_retired(scope, send, path)
+        if scope["method"] != "OPTIONS" and path == "/mcp":
             return await self._gated(scope, receive, send, path)
         return await self.app(scope, receive, send)
 
     async def _gated(self, scope: Scope, receive: Receive, send: Send, path: str) -> None:
         headers = Headers(scope=scope)
         method = scope["method"]
-        # One line per long-lived SSE connection ("sse-open") vs per request elsewhere:
-        # mixing them in one `leg` value would make "SSE usage vs streamable" counts lie.
-        leg = ("streamable" if path == "/mcp" else
-               "sse-open" if path == "/sse" else "sse-post")
-        resource = "/mcp" if path == "/mcp" else "/sse"
+        leg = "streamable"
+        resource = "/mcp"
         # 🔴 Authenticate from headers BEFORE reading any body: an unauthenticated caller
         # must not get to make us buffer anything.
         cred, how = presented_credential(headers)

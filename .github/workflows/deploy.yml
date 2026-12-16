@@ -81,23 +81,22 @@ jobs:
 
       - name: Deploy to Container App
         run: |
-          # Pin to a single replica: the SSE transport is stateful (the GET /sse
-          # stream and POST /messages/ must hit the same replica). Without session
-          # affinity, multiple replicas cause intermittent 404s on /messages/.
-          # Keep min=max=1 until/unless we move to stateless Streamable HTTP.
+          # Image only. Replica count and scale rules are owned by the app's
+          # infrastructure config, not by this workflow: setting them here would put
+          # them back on every push. The server is stateless (server_remote.py), so
+          # any replica count is safe.
           az containerapp update \
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
-            --image ${{ env.IMAGE }} \
-            --min-replicas 1 \
-            --max-replicas 1
+            --image ${{ env.IMAGE }}
 
-      - name: Ensure sticky sessions (SSE affinity)
+      - name: No session affinity
         run: |
+          # Nothing is pinned to a replica any more; affinity would only skew load.
           az containerapp ingress sticky-sessions set \
             --name ${{ env.APP_NAME }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
-            --affinity sticky
+            --affinity none
 
       - name: Verify new core revision is running
         run: |

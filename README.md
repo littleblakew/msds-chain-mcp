@@ -87,12 +87,13 @@ Agent:
 
 ## Platform Setup
 
-One hosted server, two transports. Pick the row your client supports:
+One hosted server, one transport:
 
-| Transport | Endpoint | Notes |
-|-----------|----------|-------|
-| Streamable HTTP | `https://mcp.lagentbot.com/mcp` | Preferred: broadest and most robust |
-| SSE | `https://mcp.lagentbot.com/sse` | For clients that only speak SSE |
+| Transport | Endpoint |
+|-----------|----------|
+| Streamable HTTP | `https://mcp.lagentbot.com/mcp` |
+
+The legacy SSE transport (`/sse`) is no longer served; it answers 410.
 
 Authentication is either OAuth (the client opens a browser sign-in on first connect) or a static
 header, `Authorization: Bearer sk-msds-your-key`, for headless clients. Create a key at
@@ -167,14 +168,16 @@ MSDS Chain ships a certified Power Platform connector, so there is nothing to co
 In Copilot Studio, add a tool from the connector directory and search **MSDS Chain**; the
 connector handles the OAuth exchange against the same hosted endpoint.
 
-### SSE-only clients (悟空 / Wukong, Dify, Coze)
+### Clients without OAuth (悟空 / Wukong, Dify, Coze)
 
-These clients do not speak streamable HTTP yet, so point them at `/sse` and pass a static key:
+Pass a static key over streamable HTTP:
 
 1. Open the MCP server or tool integration settings
-2. Transport type: **SSE**
-3. URL: `https://mcp.lagentbot.com/sse`
+2. Transport type: **Streamable HTTP** (sometimes labelled "HTTP")
+3. URL: `https://mcp.lagentbot.com/mcp`
 4. Header: `Authorization` : `Bearer sk-msds-your-key`
+
+A client that only speaks SSE cannot connect.
 
 ### Any other MCP client
 
