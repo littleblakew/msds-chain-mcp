@@ -32,7 +32,8 @@ NO_CAS_ROW = {
 
 ORDINARY_ROW = {
     "id": 2, "cas_number": "67-64-1", "name": "Acetone",
-    "record_kind": "substance", "flammability": "high", "toxicity": "low",
+    "record_kind": "substance",
+    "name_zh": "", "state": "", "type": "",
 }
 
 

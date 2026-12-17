@@ -37,10 +37,11 @@ async def search_chemical_database(query: Annotated[str, Field(
     Search the MSDS Chain database for a specific chemical.
 
     Returns a ranked list of CANDIDATE records for confirmation, each with CAS
-    number, chemical name, NFPA ratings (flammability, health, reactivity), GHS
-    classification, and whether full MSDS data is available. A candidate row is
-    not a decided identity: near-matches are expected here by design, and the
-    response says why a query resolved the way it did.
+    number, chemical name and how it matched the query. Ordinary rows carry no
+    hazard data: an absent hazard field here never means "no hazard". For
+    hazards call get_chemical_risk_warnings or ask_chemical_safety. A candidate
+    row is not a decided identity: near-matches are expected here by design,
+    and the response says why a query resolved the way it did.
 
     Use this to browse what the database holds and to pick the right record.
     Do NOT read the top row as "the CAS number for this name". For a decided
@@ -116,8 +117,6 @@ async def search_chemical_database(query: Annotated[str, Field(
                 for c in shown:
                     name = c.get("name") or c.get("chemical_name", "Unknown")
                     cas = c.get("cas_number", "—")
-                    flam = c.get("flammability", "—")
-                    tox = c.get("toxicity", "—")
                     # CI-277: a formulated product (mixture) has no CAS of its own and
                     # its GHS classification describes the whole formulation. Label it
                     # so the caller never reads it as a substance record.
@@ -171,16 +170,14 @@ async def search_chemical_database(query: Annotated[str, Field(
                             f"or batch safety checks."
                         )
                     else:
-                        lines.append(
-                            f"• **{name}** (CAS: {cas})\n"
-                            f"  Flammability: {flam}  |  Toxicity: {tox}"
-                        )
+                        # CI-1885：这条臂的后端行（`_resolver_rows` / canonical 臂）不带任何
+                        # 危害字段。印一栏恒为「—」的危害位会被宿主模型读成「没有危害」，
+                        # 所以普通行只印身份，危害交给判定工具（描述里已指路）。
+                        lines.append(f"• **{name}** (CAS: {cas})")
                     struct_results.append({
                         "name": name,
                         "cas_number": c.get("cas_number"),
                         "record_kind": kind,
-                        "flammability": c.get("flammability"),
-                        "toxicity": c.get("toxicity"),
                         # CI-322: machine-readable half of the disclosure. Present
                         # on every row (True for ordinary substances) so a caller
                         # reading this field never has to infer exclusion from a
@@ -203,6 +200,13 @@ async def search_chemical_database(query: Annotated[str, Field(
                             "disclosure": c.get("disclosure")}
                            if kind == "substance_no_cas" else {}),
                     })
+                if any(c in _ordinary for c in shown):
+                    lines.append(
+                        "\n_(Identity candidates only: these rows carry no hazard "
+                        "data, so a missing hazard here does not mean the chemical "
+                        "is safe. For hazards use get_chemical_risk_warnings or "
+                        "ask_chemical_safety.)_"
+                    )
                 if omitted > 0:
                     # 截断必须说出来。静默的上限读起来和「这就是全部」一模一样。
                     lines.append(

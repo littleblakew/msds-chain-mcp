@@ -35,7 +35,8 @@ MISMATCH_ROW = {
 }
 ORDINARY_ROW = {
     "id": 2, "cas_number": "67-64-1", "name": "Acetone",
-    "match_type": "exact_name", "flammability": "high", "toxicity": "low",
+    "match_type": "exact_name",
+    "name_zh": "", "state": "", "type": "",
 }
 
 
@@ -165,7 +166,7 @@ def test_ordinary_results_are_untouched():
     txt, struct = _search([ORDINARY_ROW])
 
     assert "NOT an identified chemical" not in txt
-    assert "Acetone" in txt and "Flammability: high" in txt
+    assert "Acetone" in txt and "(CAS: 67-64-1)" in txt
     assert struct["results"][0]["included_in_assessment"] is True
 
 
