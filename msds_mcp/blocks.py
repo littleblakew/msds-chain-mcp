@@ -153,7 +153,10 @@ def _no_hazard_basis_block(data: dict) -> list[str]:
 def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     """调用方提交了、但**没进分析**的那些名字（CI-570）。
 
-    后端在解析之后按 `MAX_BATCH_CHEMICALS` 截断，被丢掉的输入在 `data["chemicals"]` 里
+    首选后端自己给的 `data["not_analysed"]`（CI-1825：按提交顺序、调用方原样字符串，
+    在解析之后、按套餐上限截断时产出）。它缺席时（旧后端）才退回下面的差集。
+
+    差集的依据：后端在解析之后截断，被丢掉的输入在 `data["chemicals"]` 里
     一条都不出现——analysed / unresolved / rejected 三类都没有 ⇒ 差集就是它们。
 
     🔴 差集之所以敢做：后端 `_resolve_all` 用**调用方原样的字符串**（strip 后）当 key，
@@ -162,6 +165,9 @@ def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     """
     if not data.get("truncated"):
         return []
+    backend = data.get("not_analysed")
+    if isinstance(backend, list):
+        return [n for n in backend if isinstance(n, str) and n.strip()]
     # 🔴 **按大小写敏感比**（review 抓到的）：后端 `name_to_cas[name]` 保留原样大小写，
     # 所以 `"Acetone"` 和 `"acetone"` 在它那边是**两个 key**。这边若折叠成小写，
     # 「留下 Acetone、丢掉 acetone」时那个被丢的会被当成已入账 ⇒ `truncated=true` 配
@@ -182,6 +188,16 @@ def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     return out
 
 
+# 后端 `limit` 缺席（旧后端）时用的值，同后端引擎上界 `MAX_BATCH_CHEMICALS`。
+_BATCH_LIMIT_FALLBACK = 12
+
+
+def _batch_limit(data: dict) -> int:
+    """本次截断用的上限：后端按套餐取值后放在 `data["limit"]`（CI-1825），别在这边写死。"""
+    lim = data.get("limit")
+    return lim if isinstance(lim, int) and not isinstance(lim, bool) and lim >= 2 else _BATCH_LIMIT_FALLBACK
+
+
 def _batch_truncation_block(data: dict, submitted: list[str]) -> list[str]:
     """CI-570：提交了 13–20 个时，超出 12 的那些**既不在结果里、也没有任何提示**。
 
@@ -192,8 +208,8 @@ def _batch_truncation_block(data: dict, submitted: list[str]) -> list[str]:
         return []
     dropped = _batch_not_analysed(data, submitted)
     lines = [
-        "🔴 **This request exceeded the batch size limit, so not every submitted "
-        "chemical was analysed.**",
+        f"🔴 **This request exceeded the batch size limit ({_batch_limit(data)} "
+        f"chemicals), so not every submitted chemical was analysed.**",
     ]
     if dropped:
         # 🔴 作用域必须收窄到「相容性 / 风险」两节（review 抓到的）：受管制前体披露是
@@ -226,7 +242,8 @@ def _batch_truncation_block(data: dict, submitted: list[str]) -> list[str]:
         lines.append(
             "We could not determine which ones. This is a defect on our side, not a "
             "statement that nothing was dropped — treat the results below as covering "
-            "an unknown subset of what you submitted, and re-submit in groups of 12."
+            f"an unknown subset of what you submitted, and re-submit in groups of "
+            f"{_batch_limit(data)}."
         )
     lines.append("")
     return lines

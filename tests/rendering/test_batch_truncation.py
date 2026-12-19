@@ -24,6 +24,10 @@
 | 只丢掉 1 个时把建议写回「再调一次 batch」 | `…single_dropped_chemical…` 红 |
 | 删掉 structured 里的 `not_analysed` | `…structured_face_also_says_it` 红 |
 | 把 `_resolve_all` 的 key 换成规范名（后端侧，本仓测不到） | **测不出** —— 见 `_batch_not_analysed` docstring 里写死的那条前提 |
+| 删掉优先读后端 `not_analysed` 那一支（只剩差集） | `…backend_not_analysed_wins…` 红 |
+| 文案里的上限写回字面量 12 | `…plan_limit_from_backend…` 红 |
+
+上面除最后两行外的夹具都**不带** `not_analysed` / `limit` ⇒ 它们钉的是旧后端的退路（差集）。
 """
 import asyncio
 
@@ -209,3 +213,25 @@ def test_empty_difference_under_truncation_is_loud(monkeypatch):
     out = _text(_run(payload, SUBMITTED, monkeypatch))
     assert "defect on our side" in out, out
     assert "unknown subset" in out, out
+
+
+def test_backend_not_analysed_wins_over_the_difference(monkeypatch):
+    """CI-1825：后端给了 `not_analysed` 就照它说，别再自己推导第二份。
+
+    夹具故意让两者不同：差集会算出 chem12，后端说的是 chem7 ⇒ 只有读后端那一支才会念 chem7。
+    """
+    out_result = _run(_payload(not_analysed=["chem7"], limit=11), SUBMITTED, monkeypatch)
+    section = _dropped_section(_text(out_result))
+    assert "chem7" in section and "chem12" not in section, section
+    sc = getattr(out_result, "structured_content", None) or {}
+    assert sc.get("not_analysed") == ["chem7"], sc.get("not_analysed")
+
+
+def test_plan_limit_from_backend_is_what_the_text_says(monkeypatch):
+    """各套餐上限会不同 ⇒ 文案里的数字读 `data["limit"]`，不写死 12。"""
+    out = _text(_run(_payload(not_analysed=["chem6", "chem7"], limit=5), SUBMITTED, monkeypatch))
+    assert "(5 chemicals)" in out, out
+    out_empty = _text(_run(_payload(not_analysed=[], limit=5), SUBMITTED, monkeypatch))
+    assert "re-submit in groups of 5" in out_empty, out_empty
+    # 阴性对照：旧后端没有 `limit` 时退回引擎上界
+    assert "(12 chemicals)" in _text(_run(_payload(), SUBMITTED, monkeypatch))
