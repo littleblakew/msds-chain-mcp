@@ -5,7 +5,7 @@
 # ceiling: an unpinned major is exactly what broke the v1.5.3 release (clean-env
 # resolver picked up a major that had removed our entry point, while the self-hosted
 # runner's cached install masked it and CI went green).
-mcp>=2.0.0,<3
+mcp>=2.0.0,<2.4  # 2.4.0 drops the generated `title` keys from every inputSchema: upgrade on purpose, with the snapshot refreshed
 httpx>=0.27.0
 uvicorn>=0.30.0
 # 🔴 starlette 要上界，理由和上面 mcp 的一样，但触发点更隐蔽：`server_remote.py` 伸手进
