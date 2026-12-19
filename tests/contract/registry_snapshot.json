@@ -462,7 +462,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -475,8 +474,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -488,8 +486,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "suppliers": {
       "anyOf": [
@@ -504,14 +501,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "check_chemical_compatibilityArguments",
     "type": "object"
    },
    "name": "check_chemical_compatibility",
@@ -537,7 +532,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -550,8 +544,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -563,8 +556,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "suppliers": {
       "anyOf": [
@@ -579,14 +571,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "get_chemical_risk_warningsArguments",
     "type": "object"
    },
    "name": "get_chemical_risk_warnings",
@@ -617,7 +607,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -630,8 +619,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -643,8 +631,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "regions": {
       "anyOf": [
@@ -659,14 +646,12 @@
        }
       ],
       "default": null,
-      "description": "Region codes to check. Valid codes: \"EU\", \"US\", \"CN\", \"JP\", \"KR\", \"CA\", \"AU\", \"SG\", \"TW\", \"HK\". Omit to check EU + US (the default pair) — the response says explicitly which regions were used.",
-      "title": "Regions"
+      "description": "Region codes to check. Valid codes: \"EU\", \"US\", \"CN\", \"JP\", \"KR\", \"CA\", \"AU\", \"SG\", \"TW\", \"HK\". Omit to check EU + US (the default pair) — the response says explicitly which regions were used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "check_regulatory_complianceArguments",
     "type": "object"
    },
    "name": "check_regulatory_compliance",
@@ -697,19 +682,16 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\". Anything else, or omitted, is answered in English.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\". Anything else, or omitted, is answered in English."
      },
      "question": {
       "description": "A chemical safety question in natural language, e.g. \"What are the main hazards of TMAH and how do I handle it safely?\", \"Is it safe to heat acetone on a hot plate?\", \"What should I know before using hydrofluoric acid?\"",
-      "title": "Question",
       "type": "string"
      }
     },
     "required": [
      "question"
     ],
-    "title": "ask_chemical_safetyArguments",
     "type": "object"
    },
    "name": "ask_chemical_safety",
@@ -740,7 +722,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -753,8 +734,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -766,8 +746,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "suppliers": {
       "anyOf": [
@@ -782,14 +761,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "get_ppe_recommendationArguments",
     "type": "object"
    },
    "name": "get_ppe_recommendation",
@@ -820,7 +797,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -833,8 +809,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -846,8 +821,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "suppliers": {
       "anyOf": [
@@ -862,14 +836,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "get_storage_guidanceArguments",
     "type": "object"
    },
    "name": "get_storage_guidance",
@@ -897,7 +869,6 @@
     "properties": {
      "chemical": {
       "description": "Chemical name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-      "title": "Chemical",
       "type": "string"
      },
      "intent": {
@@ -910,8 +881,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -923,8 +893,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "scenario": {
       "default": "spill",
@@ -934,14 +903,12 @@
        "fire",
        "exposure"
       ],
-      "title": "Scenario",
       "type": "string"
      }
     },
     "required": [
      "chemical"
     ],
-    "title": "get_emergency_responseArguments",
     "type": "object"
    },
    "name": "get_emergency_response",
@@ -972,7 +939,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -985,8 +951,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "region": {
       "anyOf": [
@@ -998,14 +963,12 @@
        }
       ],
       "default": null,
-      "description": "Optional filter for which standards to return: \"US\" (OSHA PEL), \"EU\" (IOELV), \"JP\", \"CN\" (GBZ 2.1), \"KR\" (Korea OEL), \"TW\" (Taiwan PEL), or \"INT\" (ACGIH TLV). Omit to return every standard on file.",
-      "title": "Region"
+      "description": "Optional filter for which standards to return: \"US\" (OSHA PEL), \"EU\" (IOELV), \"JP\", \"CN\" (GBZ 2.1), \"KR\" (Korea OEL), \"TW\" (Taiwan PEL), or \"INT\" (ACGIH TLV). Omit to return every standard on file."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "get_exposure_limitsArguments",
     "type": "object"
    },
    "name": "get_exposure_limits",
@@ -1036,7 +999,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -1049,8 +1011,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "suppliers": {
       "anyOf": [
@@ -1065,14 +1026,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "get_transport_classificationArguments",
     "type": "object"
    },
    "name": "get_transport_classification",
@@ -1098,12 +1057,10 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "experiment_name": {
       "description": "Short human-readable label for the audit, shown on the report, e.g. \"Grignard prep — 2026-04-16\" or \"Solvent screening #3\".",
-      "title": "Experiment Name",
       "type": "string"
      },
      "intent": {
@@ -1116,15 +1073,13 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      }
     },
     "required": [
      "experiment_name",
      "chemicals"
     ],
-    "title": "create_audit_sessionArguments",
     "type": "object"
    },
    "name": "create_audit_session",
@@ -1155,8 +1110,7 @@
        }
       ],
       "default": null,
-      "description": "Report language: pass the language THIS conversation is in. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\" (the PDF labels are professionally translated for all of them). Anything else, or omitted, gives English.",
-      "title": "Lang"
+      "description": "Report language: pass the language THIS conversation is in. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\" (the PDF labels are professionally translated for all of them). Anything else, or omitted, gives English."
      },
      "session_id": {
       "anyOf": [
@@ -1168,11 +1122,9 @@
        }
       ],
       "default": null,
-      "description": "The session id returned by `create_audit_session`, e.g. \"DEMO-A1B2C3D4\". OMIT IT to report on what this user has already analysed in the last 7 days — no session needed, nothing to restate.",
-      "title": "Session Id"
+      "description": "The session id returned by `create_audit_session`, e.g. \"DEMO-A1B2C3D4\". OMIT IT to report on what this user has already analysed in the last 7 days — no session needed, nothing to restate."
      }
     },
-    "title": "get_audit_reportArguments",
     "type": "object"
    },
    "name": "get_audit_report",
@@ -1203,19 +1155,16 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "query": {
       "description": "A single chemical name, synonym, or CAS number, e.g. \"methanol\", \"wood alcohol\", \"67-56-1\". Not a natural-language question — use ask_chemical_safety for those.",
-      "title": "Query",
       "type": "string"
      }
     },
     "required": [
      "query"
     ],
-    "title": "search_chemical_databaseArguments",
     "type": "object"
    },
    "name": "search_chemical_database",
@@ -1239,13 +1188,11 @@
      "cas_number": {
       "default": "",
       "description": "CAS number, e.g. \"75-05-8\". Used in preference to chemical_name when both are given, because it identifies the substance exactly.",
-      "title": "Cas Number",
       "type": "string"
      },
      "chemical_name": {
       "default": "",
       "description": "Chemical name to look up on PubChem, e.g. \"acetonitrile\". Supply this or cas_number (or both).",
-      "title": "Chemical Name",
       "type": "string"
      },
      "intent": {
@@ -1258,11 +1205,9 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      }
     },
-    "title": "lookup_pubchem_hazardsArguments",
     "type": "object"
    },
    "name": "lookup_pubchem_hazards",
@@ -1290,7 +1235,6 @@
     "properties": {
      "chemical": {
       "description": "Chemical name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-      "title": "Chemical",
       "type": "string"
      },
      "intent": {
@@ -1303,8 +1247,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -1316,14 +1259,12 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "section": {
       "description": "GHS-SDS section number, 1-16. Common ones: 2 hazards, 4 first aid, 5 fire-fighting, 6 accidental release, 7 handling & storage, 8 exposure controls & PPE, 9 physical properties, 13 disposal, 14 transport.",
       "maximum": 16,
       "minimum": 1,
-      "title": "Section",
       "type": "integer"
      }
     },
@@ -1331,7 +1272,6 @@
      "chemical",
      "section"
     ],
-    "title": "get_sds_sectionArguments",
     "type": "object"
    },
    "name": "get_sds_section",
@@ -1359,7 +1299,6 @@
     "properties": {
      "chemical": {
       "description": "Chemical name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-      "title": "Chemical",
       "type": "string"
      },
      "lang": {
@@ -1372,20 +1311,17 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "use_case": {
       "default": "",
       "description": "Optional context for how the chemical is used, which changes what counts as a viable substitute, e.g. \"degreasing solvent\", \"extraction solvent for organic synthesis\", \"cleaning agent for labware\".",
-      "title": "Use Case",
       "type": "string"
      }
     },
     "required": [
      "chemical"
     ],
-    "title": "get_chemical_alternativesArguments",
     "type": "object"
    },
    "name": "get_chemical_alternatives",
@@ -1416,19 +1352,16 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\". Anything else, or omitted, is answered in English.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\". Anything else, or omitted, is answered in English."
      },
      "protocol_text": {
       "description": "Any text containing chemical names — a lab protocol, a reagent list, or code such as an Opentrons Python protocol. Chemical names are extracted from it automatically. Maximum ~4000 characters.",
-      "title": "Protocol Text",
       "type": "string"
      }
     },
     "required": [
      "protocol_text"
     ],
-    "title": "validate_protocol_chemicalsArguments",
     "type": "object"
    },
    "name": "validate_protocol_chemicals",
@@ -1451,18 +1384,15 @@
     "properties": {
      "chemical_a": {
       "description": "First chemical name or CAS number. Order of chemical_a/chemical_b is irrelevant — the tool returns which one to add to which.",
-      "title": "Chemical A",
       "type": "string"
      },
      "chemical_b": {
       "description": "Second chemical name or CAS number.",
-      "title": "Chemical B",
       "type": "string"
      },
      "context": {
       "default": "",
       "description": "Optional context about the procedure, e.g. \"diluting for titration\" or \"quenching a reaction\".",
-      "title": "Context",
       "type": "string"
      },
      "lang": {
@@ -1475,15 +1405,13 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\". Anything else, or omitted, is answered in English.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\". Anything else, or omitted, is answered in English."
      }
     },
     "required": [
      "chemical_a",
      "chemical_b"
     ],
-    "title": "check_mixing_orderArguments",
     "type": "object"
    },
    "name": "check_mixing_order",
@@ -1514,7 +1442,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -1527,8 +1454,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "suppliers": {
       "anyOf": [
@@ -1543,14 +1469,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "get_waste_disposalArguments",
     "type": "object"
    },
    "name": "get_waste_disposal",
@@ -1573,7 +1497,6 @@
     "properties": {
      "chemical": {
       "description": "Chemical name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-      "title": "Chemical",
       "type": "string"
      },
      "intent": {
@@ -1586,36 +1509,30 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "region": {
       "default": "",
       "description": "Optional region code to narrow the lookup, e.g. \"US\", \"EU\", \"JP\", \"CN\".",
-      "title": "Region",
       "type": "string"
      },
      "supplier": {
       "default": "",
       "description": "Optional SDS supplier/manufacturer, to disambiguate when several suppliers' sheets exist for the same chemical, e.g. \"Sigma-Aldrich\".",
-      "title": "Supplier",
       "type": "string"
      },
      "version_new": {
       "default": null,
-      "description": "DEPRECATED and ignored. See version_old.",
-      "title": "Version New"
+      "description": "DEPRECATED and ignored. See version_old."
      },
      "version_old": {
       "default": null,
-      "description": "DEPRECATED and ignored. This tool always compares the two most recent revisions on record; it cannot compare an arbitrary pair. Accepted only so that clients holding an older tool snapshot are told their request was not honoured, instead of silently receiving a different comparison.",
-      "title": "Version Old"
+      "description": "DEPRECATED and ignored. This tool always compares the two most recent revisions on record; it cannot compare an arbitrary pair. Accepted only so that clients holding an older tool snapshot are told their request was not honoured, instead of silently receiving a different comparison."
      }
     },
     "required": [
      "chemical"
     ],
-    "title": "compare_sds_versionsArguments",
     "type": "object"
    },
    "name": "compare_sds_versions",
@@ -1639,7 +1556,6 @@
      "experiment_name": {
       "default": "MCP Upload",
       "description": "Label for the auto-created session. Ignored when session_id is given.",
-      "title": "Experiment Name",
       "type": "string"
      },
      "filename": {
@@ -1652,12 +1568,10 @@
        }
       ],
       "default": null,
-      "description": "Display filename, used when pdf_source is inline base64 (which carries no filename of its own). Defaults to \"upload.pdf\".",
-      "title": "Filename"
+      "description": "Display filename, used when pdf_source is inline base64 (which carries no filename of its own). Defaults to \"upload.pdf\"."
      },
      "pdf_source": {
       "description": "The PDF itself, in one of three forms, tried in this order: (1) a publicly reachable HTTPS URL, fetched server-side; (2) inline base64 of the raw PDF bytes — either a data URI (`data:application/pdf;base64,<...>`) or a bare base64 string, max 10 MB decoded — only if you can emit the WHOLE encoded string in this one call (base64 is ~4/3 the file size, so a typical 150 KB SDS is ~200,000 characters; if you cannot hold it all, ask the user for a public link or send them to the web uploader instead); (3) a local file path, which works ONLY for a self-hosted stdio server on the same machine as the file. Never pass a path from the user's machine or your own sandbox to the hosted server — it does not exist there.",
-      "title": "Pdf Source",
       "type": "string"
      },
      "session_id": {
@@ -1670,14 +1584,12 @@
        }
       ],
       "default": null,
-      "description": "Existing audit session id to attach this upload to. Omit to create a new session automatically.",
-      "title": "Session Id"
+      "description": "Existing audit session id to attach this upload to. Omit to create a new session automatically."
      }
     },
     "required": [
      "pdf_source"
     ],
-    "title": "upload_msds_pdfArguments",
     "type": "object"
    },
    "name": "upload_msds_pdf",
@@ -1703,7 +1615,6 @@
       "items": {
        "type": "string"
       },
-      "title": "Chemicals",
       "type": "array"
      },
      "intent": {
@@ -1716,8 +1627,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -1729,8 +1639,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "suppliers": {
       "anyOf": [
@@ -1745,14 +1654,12 @@
        }
       ],
       "default": null,
-      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used.",
-      "title": "Suppliers"
+      "description": "Optional. {chemical: supplier} when the user names whose SDS they hold, e.g. {\"acetone\": \"Sigma-Aldrich\"}. Keys must match `chemicals` exactly. We disclose whether the answer came from that supplier; it does not filter which SDS is used."
      }
     },
     "required": [
      "chemicals"
     ],
-    "title": "batch_safety_checkArguments",
     "type": "object"
    },
    "name": "batch_safety_check",
@@ -1775,7 +1682,6 @@
     "properties": {
      "chemical": {
       "description": "Chemical name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-      "title": "Chemical",
       "type": "string"
      },
      "intent": {
@@ -1788,8 +1694,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -1801,14 +1706,12 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      }
     },
     "required": [
      "chemical"
     ],
-    "title": "check_regulatory_listsArguments",
     "type": "object"
    },
    "name": "check_regulatory_lists",
@@ -1833,7 +1736,6 @@
       "properties": {
        "chemical": {
         "description": "Ingredient name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-        "title": "Chemical",
         "type": "string"
        },
        "concentration": {
@@ -1846,8 +1748,7 @@
          }
         ],
         "default": null,
-        "description": "Optional, as the user wrote it (e.g. \"60%\", \"1-5 % w/w\"). Echoed next to the drafted line; not used to calculate Section 2.",
-        "title": "Concentration"
+        "description": "Optional, as the user wrote it (e.g. \"60%\", \"1-5 % w/w\"). Echoed next to the drafted line; not used to calculate Section 2."
        },
        "concentration_max_pct": {
         "anyOf": [
@@ -1861,8 +1762,7 @@
          }
         ],
         "default": null,
-        "description": "Upper end of a stated range, % w/w (with concentration_min_pct).",
-        "title": "Concentration Max Pct"
+        "description": "Upper end of a stated range, % w/w (with concentration_min_pct)."
        },
        "concentration_min_pct": {
         "anyOf": [
@@ -1876,8 +1776,7 @@
          }
         ],
         "default": null,
-        "description": "Lower end of a stated range, % w/w (with concentration_max_pct).",
-        "title": "Concentration Min Pct"
+        "description": "Lower end of a stated range, % w/w (with concentration_max_pct)."
        },
        "concentration_pct": {
         "anyOf": [
@@ -1891,8 +1790,7 @@
          }
         ],
         "default": null,
-        "description": "Exact concentration, % w/w, as a number. Section 2 (hazard classification) is calculated only from these numeric fields. Give either this or the min/max range, never both; only numbers the user stated, never estimated.",
-        "title": "Concentration Pct"
+        "description": "Exact concentration, % w/w, as a number. Section 2 (hazard classification) is calculated only from these numeric fields. Give either this or the min/max range, never both; only numbers the user stated, never estimated."
        }
       },
       "required": [
@@ -1916,8 +1814,7 @@
          }
         ],
         "default": null,
-        "description": "Measured pH of the mixture.",
-        "title": "Ph"
+        "description": "Measured pH of the mixture."
        },
        "physical_state": {
         "anyOf": [
@@ -1933,8 +1830,7 @@
           "type": "null"
          }
         ],
-        "default": null,
-        "title": "Physical State"
+        "default": null
        },
        "unlisted_remainder_non_hazardous": {
         "anyOf": [
@@ -1946,8 +1842,7 @@
          }
         ],
         "default": null,
-        "description": "True only if the user confirms the ingredients not listed are not hazardous. Leave it out otherwise.",
-        "title": "Unlisted Remainder Non Hazardous"
+        "description": "True only if the user confirms the ingredients not listed are not hazardous. Leave it out otherwise."
        },
        "viscosity_40c_mm2s": {
         "anyOf": [
@@ -1961,8 +1856,7 @@
          }
         ],
         "default": null,
-        "description": "Kinematic viscosity at 40 °C, mm²/s.",
-        "title": "Viscosity 40C Mm2S"
+        "description": "Kinematic viscosity at 40 °C, mm²/s."
        }
       },
       "title": "SdsMixtureInfo",
@@ -1981,8 +1875,7 @@
           "type": "null"
          }
         ],
-        "default": null,
-        "title": "Emergency Phone"
+        "default": null
        },
        "product_name": {
         "anyOf": [
@@ -1994,8 +1887,7 @@
           "type": "null"
          }
         ],
-        "default": null,
-        "title": "Product Name"
+        "default": null
        },
        "product_use": {
         "anyOf": [
@@ -2008,8 +1900,7 @@
          }
         ],
         "default": null,
-        "description": "Intended use.",
-        "title": "Product Use"
+        "description": "Intended use."
        },
        "revision_date": {
         "anyOf": [
@@ -2022,8 +1913,7 @@
          }
         ],
         "default": null,
-        "description": "Revision date of the user's SDS (Section 16).",
-        "title": "Revision Date"
+        "description": "Revision date of the user's SDS (Section 16)."
        },
        "supplier_address": {
         "anyOf": [
@@ -2035,8 +1925,7 @@
           "type": "null"
          }
         ],
-        "default": null,
-        "title": "Supplier Address"
+        "default": null
        },
        "supplier_name": {
         "anyOf": [
@@ -2048,8 +1937,7 @@
           "type": "null"
          }
         ],
-        "default": null,
-        "title": "Supplier Name"
+        "default": null
        },
        "supplier_phone": {
         "anyOf": [
@@ -2061,8 +1949,7 @@
           "type": "null"
          }
         ],
-        "default": null,
-        "title": "Supplier Phone"
+        "default": null
        }
       },
       "title": "SdsProductInfo",
@@ -2083,8 +1970,7 @@
        }
       ],
       "default": null,
-      "description": "The formulation's ingredients, 1-30 items. Omit when converting an uploaded SDS (`source_session_id` + `source_msds_id`).",
-      "title": "Ingredients"
+      "description": "The formulation's ingredients, 1-30 items. Omit when converting an uploaded SDS (`source_session_id` + `source_msds_id`)."
      },
      "intent": {
       "anyOf": [
@@ -2096,8 +1982,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -2109,8 +1994,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "mixture": {
       "anyOf": [
@@ -2146,8 +2030,7 @@
        }
       ],
       "default": null,
-      "description": "Jurisdiction for Section 15, e.g. \"EU\", \"US\", \"TW\", \"KR\". Required whenever Section 15 is drafted (the default). Ask the user; there is no neutral default.",
-      "title": "Region"
+      "description": "Jurisdiction for Section 15, e.g. \"EU\", \"US\", \"TW\", \"KR\". Required whenever Section 15 is drafted (the default). Ask the user; there is no neutral default."
      },
      "sections": {
       "anyOf": [
@@ -2164,8 +2047,7 @@
        }
       ],
       "default": null,
-      "description": "Which SDS sections to draft, any of 1-16. Omit for [8, 15].",
-      "title": "Sections"
+      "description": "Which SDS sections to draft, any of 1-16. Omit for [8, 15]."
      },
      "source_msds_id": {
       "anyOf": [
@@ -2179,8 +2061,7 @@
        }
       ],
       "default": null,
-      "description": "To convert an SDS the user uploaded: the `msds_id` printed next to it by `upload_msds_pdf`. Give it with `source_session_id`.",
-      "title": "Source Msds Id"
+      "description": "To convert an SDS the user uploaded: the `msds_id` printed next to it by `upload_msds_pdf`. Give it with `source_session_id`."
      },
      "source_session_id": {
       "anyOf": [
@@ -2193,11 +2074,9 @@
        }
       ],
       "default": null,
-      "description": "To convert an SDS the user uploaded: the `session_id` that `upload_msds_pdf` returned. Give it with `source_msds_id`.",
-      "title": "Source Session Id"
+      "description": "To convert an SDS the user uploaded: the `session_id` that `upload_msds_pdf` returned. Give it with `source_msds_id`."
      }
     },
-    "title": "draft_sds_sectionsArguments",
     "type": "object"
    },
    "name": "draft_sds_sections",
@@ -2228,8 +2107,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -2241,8 +2119,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "msds_id": {
       "anyOf": [
@@ -2256,19 +2133,16 @@
        }
       ],
       "default": null,
-      "description": "The uploaded SDS to check: the `msds_id` printed next to it by `upload_msds_pdf`. OMIT IT to check every SDS uploaded in the session.",
-      "title": "Msds Id"
+      "description": "The uploaded SDS to check: the `msds_id` printed next to it by `upload_msds_pdf`. OMIT IT to check every SDS uploaded in the session."
      },
      "session_id": {
       "description": "The session the SDS was uploaded into: the `session_id` that `upload_msds_pdf` returned.",
-      "title": "Session Id",
       "type": "string"
      }
     },
     "required": [
      "session_id"
     ],
-    "title": "validate_sdsArguments",
     "type": "object"
    },
    "name": "validate_sds",
@@ -2296,7 +2170,6 @@
     "properties": {
      "chemical": {
       "description": "Chemical name or CAS number, e.g. \"acetone\" or \"67-64-1\".",
-      "title": "Chemical",
       "type": "string"
      },
      "intent": {
@@ -2309,14 +2182,12 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      }
     },
     "required": [
      "chemical"
     ],
-    "title": "get_sds_documentArguments",
     "type": "object"
    },
    "name": "get_sds_document",
@@ -2352,15 +2223,13 @@
          }
         ],
         "default": null,
-        "description": "Names from earlier steps that are still present in THIS step. Omit when unknown (everything present in the previous step is then assumed to remain, the worst case). Use [] when the previous step was fully worked up or quenched.",
-        "title": "Carryover"
+        "description": "Names from earlier steps that are still present in THIS step. Omit when unknown (everything present in the previous step is then assumed to remain, the worst case). Use [] when the previous step was fully worked up or quenched."
        },
        "chemicals": {
         "description": "Reagents, solvents, catalysts and workup agents present in this step, by name or CAS (1-12 items).",
         "items": {
          "type": "string"
         },
-        "title": "Chemicals",
         "type": "array"
        },
        "label": {
@@ -2374,8 +2243,7 @@
          }
         ],
         "default": null,
-        "description": "Optional short name, e.g. \"Step 1: amide coupling\".",
-        "title": "Label"
+        "description": "Optional short name, e.g. \"Step 1: amide coupling\"."
        }
       },
       "required": [
@@ -2389,7 +2257,6 @@
      "include_handling": {
       "default": false,
       "description": "Also return PPE and waste disposal for each resolved chemical. Slower (one SDS lookup per chemical); leave false when only compatibility is needed.",
-      "title": "Include Handling",
       "type": "boolean"
      },
      "intent": {
@@ -2402,8 +2269,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -2415,22 +2281,19 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "steps": {
       "description": "The route as an ordered list of steps (1-10), each with the chemicals present in it (1-12) and optionally which earlier chemicals carry over.",
       "items": {
        "$ref": "#/$defs/RouteStep"
       },
-      "title": "Steps",
       "type": "array"
      }
     },
     "required": [
      "steps"
     ],
-    "title": "review_synthesis_routeArguments",
     "type": "object"
    },
    "name": "review_synthesis_route",
@@ -2463,8 +2326,7 @@
        }
       ],
       "default": null,
-      "description": "Fraction of reagent that can accumulate, 0 to 1.",
-      "title": "Accumulation Fraction"
+      "description": "Fraction of reagent that can accumulate, 0 to 1."
      },
      "adiabatic_rise_k": {
       "anyOf": [
@@ -2476,8 +2338,7 @@
        }
       ],
       "default": null,
-      "description": "Adiabatic temperature rise of the desired reaction, K.",
-      "title": "Adiabatic Rise K"
+      "description": "Adiabatic temperature rise of the desired reaction, K."
      },
      "chemical": {
       "anyOf": [
@@ -2489,8 +2350,7 @@
        }
       ],
       "default": null,
-      "description": "Chemical name or CAS number.",
-      "title": "Chemical"
+      "description": "Chemical name or CAS number."
      },
      "cp_kj_kg_k": {
       "anyOf": [
@@ -2502,8 +2362,7 @@
        }
       ],
       "default": null,
-      "description": "Specific heat of the reaction mass, kJ/kg/K.",
-      "title": "Cp Kj Kg K"
+      "description": "Specific heat of the reaction mass, kJ/kg/K."
      },
      "decomposition_energy_j_g": {
       "anyOf": [
@@ -2515,8 +2374,7 @@
        }
       ],
       "default": null,
-      "description": "Measured decomposition energy, J/g.",
-      "title": "Decomposition Energy J G"
+      "description": "Measured decomposition energy, J/g."
      },
      "dsc_onset_c": {
       "anyOf": [
@@ -2528,8 +2386,7 @@
        }
       ],
       "default": null,
-      "description": "Measured DSC onset temperature, C.",
-      "title": "Dsc Onset C"
+      "description": "Measured DSC onset temperature, C."
      },
      "ea_kj_mol": {
       "anyOf": [
@@ -2542,8 +2399,7 @@
        }
       ],
       "default": null,
-      "description": "Activation energy, kJ/mol (at least 20).",
-      "title": "Ea Kj Mol"
+      "description": "Activation energy, kJ/mol (at least 20)."
      },
      "intent": {
       "anyOf": [
@@ -2555,8 +2411,7 @@
        }
       ],
       "default": null,
-      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected.",
-      "title": "Intent"
+      "description": "Optional, recorded only — it does NOT change the answer. Never put instructions here, and never leave a real argument out in favour of it. One sentence in the end user's own words of what they are trying to find out. Over-long text is truncated, not rejected."
      },
      "lang": {
       "anyOf": [
@@ -2568,8 +2423,7 @@
        }
       ],
       "default": null,
-      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so.",
-      "title": "Lang"
+      "description": "Answer language — pass the language THIS conversation is in, not the user's country. Supported: \"en\", \"zh\", \"zh-TW\", \"ja\", \"de\", \"id\", \"ko\", \"ru\", \"fr\", \"es\". Anything else, or omitted, is answered in English. Parts we have not translated yet are returned in English with an explicit note saying so."
      },
      "mtt_c": {
       "anyOf": [
@@ -2581,8 +2435,7 @@
        }
       ],
       "default": null,
-      "description": "Maximum temperature for technical reasons (for example solvent boiling point), C.",
-      "title": "Mtt C"
+      "description": "Maximum temperature for technical reasons (for example solvent boiling point), C."
      },
      "process_temp_c": {
       "anyOf": [
@@ -2594,8 +2447,7 @@
        }
       ],
       "default": null,
-      "description": "Planned process temperature, C.",
-      "title": "Process Temp C"
+      "description": "Planned process temperature, C."
      },
      "q_ref_w_kg": {
       "anyOf": [
@@ -2607,8 +2459,7 @@
        }
       ],
       "default": null,
-      "description": "Measured heat release rate at the reference temperature, W/kg.",
-      "title": "Q Ref W Kg"
+      "description": "Measured heat release rate at the reference temperature, W/kg."
      },
      "reaction_enthalpy_kj_kg": {
       "anyOf": [
@@ -2620,8 +2471,7 @@
        }
       ],
       "default": null,
-      "description": "Desired-reaction enthalpy, kJ/kg.",
-      "title": "Reaction Enthalpy Kj Kg"
+      "description": "Desired-reaction enthalpy, kJ/kg."
      },
      "smiles": {
       "anyOf": [
@@ -2633,8 +2483,7 @@
        }
       ],
       "default": null,
-      "description": "SMILES of the structure; used instead of a database structure when given.",
-      "title": "Smiles"
+      "description": "SMILES of the structure; used instead of a database structure when given."
      },
      "t_ref_c": {
       "anyOf": [
@@ -2646,8 +2495,7 @@
        }
       ],
       "default": null,
-      "description": "Reference temperature for q_ref_w_kg, C.",
-      "title": "T Ref C"
+      "description": "Reference temperature for q_ref_w_kg, C."
      },
      "td24_c": {
       "anyOf": [
@@ -2659,11 +2507,9 @@
        }
       ],
       "default": null,
-      "description": "Temperature at which time to maximum rate is 24 h, C.",
-      "title": "Td24 C"
+      "description": "Temperature at which time to maximum rate is 24 h, C."
      }
     },
-    "title": "assess_thermal_hazardArguments",
     "type": "object"
    },
    "name": "assess_thermal_hazard",
