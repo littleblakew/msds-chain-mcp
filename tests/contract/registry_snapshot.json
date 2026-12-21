@@ -787,7 +787,7 @@
     "readOnlyHint": true,
     "title": "Get Storage Guidance"
    },
-   "description": "Get storage and isolation guidance for chemicals.\n\nReturns storage class (flammable/oxidizer/corrosive/toxic/general),\nrecommended cabinet type and color code, temperature requirements,\nincompatible materials for isolation, and specific storage instructions\nderived from SDS Section 7.",
+   "description": "Get storage and isolation guidance for chemicals.\n\nReturns storage class (flammable/oxidizer/corrosive/toxic/general),\nrecommended cabinet type and color code, temperature requirements,\nincompatible materials for isolation, and specific storage instructions\nderived from SDS Section 7.\n\nWith two or more chemicals it first lists the pairs to keep apart\n(incompatible, then caution). That list comes from a rule-based check only:\na pair not listed is not confirmed safe to store together. For a full pairwise verdict call\ncheck_chemical_compatibility.",
    "execution": null,
    "icons": null,
    "inputSchema": {

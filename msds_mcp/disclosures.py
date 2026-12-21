@@ -197,6 +197,54 @@ def _peroxide_former_lines(item: dict) -> list[str]:
     return out
 
 
+_FULL_CHECK_HINT = ("For a full pairwise verdict, call check_chemical_compatibility.")
+
+
+def _storage_separation_lines(sep: dict | None) -> list[str]:
+    """CI-1907：多个化学品时先说「哪几对要分开放」，再出逐个卡片。
+
+    用户问的是「能不能放一起」，逐个卡片各写各的禁忌物、互不提及，读不出结论。
+    🔴 caution 也列：那一格常常就是隔离要求本身（强酸 + 易燃液体＝NFPA 30 不要共柜）。
+    🔴 后端只跑规则层（查询档不经 LLM），所以没列出的对**不是**「可以同柜」，必须说出来；
+    「没找到不相容」绝不能写成「均相容」。规则层判不了的对逐对点名，不计入「判过」。
+    """
+    if not sep:
+        return []
+    from msds_mcp.render import _pair_basis_label
+
+    def _pair_line(p: dict, tag: str) -> str:
+        return (f"- **{p.get('chem1', '?')}** + **{p.get('chem2', '?')}**: [{tag}] {p.get('level', '?')}\n"
+                f"  Reason: {p.get('reason', 'N/A')}\n"
+                f"  {_pair_basis_label(p.get('traceability', 'rule_based'))}: {p.get('source', 'unknown')}")
+
+    bad = sep.get("incompatible_pairs") or []
+    caution = sep.get("caution_pairs") or []
+    judged = sep.get("judged_pairs", 0)
+    lines: list[str] = []
+    if bad:
+        lines.append("**Store apart: these pairs are incompatible and must not share a cabinet**")
+        lines.extend(_pair_line(p, "DANGER") for p in bad)
+    if caution:
+        lines.append("**Keep apart unless the reason below says otherwise (caution)**")
+        lines.extend(_pair_line(p, "CAUTION") for p in caution)
+    if bad or caution:
+        lines.append(
+            "Pairs not listed above are not confirmed safe to store together: this check covers "
+            "rule-based findings only. " + _FULL_CHECK_HINT)
+    elif judged:
+        lines.append(
+            f"**Store apart:** the rule-based check found nothing against storing together among the "
+            f"{judged} pair(s) it could judge. That is not a confirmation that they can share a cabinet. "
+            + _FULL_CHECK_HINT)
+    not_judged = sep.get("not_judged_pairs") or []
+    if not_judged:
+        lines.append("Not judged by the rule-based check: " + "; ".join(
+            f"**{a}** + **{b}**" for a, b in not_judged) + ". " + _FULL_CHECK_HINT)
+    if lines:
+        lines.append("")
+    return lines
+
+
 def _storage_item_lines(item: dict) -> list[str]:
     """渲染一条 storage 结果。抽成函数是为了能直接测文本面——这一段的失效方式
     （渲染出一串 `N/A`）在集成测试里看起来完全正常。
