@@ -11,7 +11,7 @@ from msds_mcp.app import _CARD_LINK_ORIGIN, _UPGRADE_ORIGIN, _UPGRADE_URL, mcp
 from msds_mcp.blocks import (_identity_candidate_lines, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_facets, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
 from msds_mcp.calls import (CreditsExhausted, _expose, _graceful_timeout, _intent_params, _language_note_of, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _response_kind, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_compat, _direct_compliance, _direct_emergency, _direct_exposure, _direct_ppe, _direct_risk, _direct_storage, _direct_transport)
-from msds_mcp.disclosures import (_form_disclosure_lines, _insufficient_lines, _not_classified_sentence, _storage_item_lines)
+from msds_mcp.disclosures import (_form_disclosure_lines, _insufficient_lines, _not_classified_sentence, _storage_item_lines, _storage_separation_lines)
 from msds_mcp.params import (Chemical, ChemicalList, Intent, Lang, QuickLang, Suppliers, _text_result)
 from msds_mcp.regulatory_lists import _unresolved_reason_note, _with_lookup_url
 from msds_mcp.render import (_chemicals_from_response, _doc_link_lookup, _format_sds_documents, _inline_sds, _pair_basis_label, _quick_result, _traceability_label)
@@ -631,6 +631,11 @@ async def get_storage_guidance(chemicals: ChemicalList, lang: Lang = None,
     incompatible materials for isolation, and specific storage instructions
     derived from SDS Section 7.
 
+    With two or more chemicals it first lists the pairs to keep apart
+    (incompatible, then caution). That list comes from a rule-based check only:
+    a pair not listed is not confirmed safe to store together. For a full pairwise verdict call
+    check_chemical_compatibility.
+
     Args:
         chemicals: List of chemical names or CAS numbers, e.g.
                    ["acetone", "sulfuric acid"] or ["67-64-1"]
@@ -640,6 +645,7 @@ async def get_storage_guidance(chemicals: ChemicalList, lang: Lang = None,
     try:
         data = await _direct_storage(chemicals, lang=lang, suppliers=suppliers)
         lines = ["**Storage Guidance**\n"]
+        lines.extend(_storage_separation_lines(data.get("separation")))  # CI-1907
         for item in data.get("results", []):
             lines.extend(_storage_item_lines(item))
         if data.get("unresolved"):
