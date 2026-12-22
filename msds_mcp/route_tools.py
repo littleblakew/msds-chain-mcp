@@ -312,10 +312,32 @@ _PROCESS_LABEL = {
     "cp_kj_kg_k": "Specific heat (kJ/kg/K)",
     "accumulation_fraction": "Accumulation fraction",
     "mtt_c": "MTT (C)",
+    "mtsr_c": "MTSR (C)",
 }
 
 _REVIEW_LINE = ("Review by a process safety specialist is required before acting on any of this; "
                 "these are screening flags, not a thermal stability assessment.")
+
+
+def _no_flag_lead(data: dict) -> str:
+    """First line when nothing was flagged.
+
+    Without a Stoessel class the process side was not assessed at all, and callers ask this tool
+    about process exotherms: a lead that says "none" reads as an answer to that question. So the
+    lead says what was not assessed and what it needs; the structural result follows it.
+    """
+    proc = data.get("process") or {}
+    if proc.get("stoessel_class") is not None:
+        return "**Red flags:** none raised from the inputs given (this is not a safety conclusion)."
+    lead = "**Process thermal risk: not assessed.** A Stoessel criticality class needs process values"
+    # `missing` entries look like "td24_c: needs td24_c, or ..."; the full text stays in the
+    # "Missing inputs" line below, the lead only names the quantities.
+    missing = [_PROCESS_LABEL.get(k.split(":", 1)[0].strip(), k.split(":", 1)[0].strip())
+               for k in proc.get("missing") or []]
+    lead += f" that were not supplied (missing: {', '.join(missing)})." if missing else " that were not supplied."
+    if data.get("screened") is False:
+        return lead + " Structural screening was not performed either."
+    return lead + " Structural screening raised no flag, which is not a safety conclusion."
 
 
 def _format_thermal(data: dict, chemical: str | None, process_temp_c: float | None = None) -> str:
@@ -330,7 +352,7 @@ def _format_thermal(data: dict, chemical: str | None, process_temp_c: float | No
         out.append("**Red flags:**")
         out.extend(f"- {f}" for f in flags)
     else:
-        out.append("**Red flags:** none raised from the inputs given (this is not a safety conclusion).")
+        out.append(_no_flag_lead(data))
     out.append("")
 
     detail = data.get("unresolved_detail")
