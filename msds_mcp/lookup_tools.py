@@ -116,14 +116,17 @@ async def search_chemical_database(query: Annotated[str, Field(
                 # `no_identity_match`（只在 with_reason 信封里；老后端不给 ⇒ 照旧）。
                 # 不说出来的话，抬头「Found 40 result(s)」会被读成「找到了」，模型从
                 # 第一行取 CAS 回给用户。
+                # 🔴 措辞只说「没确认」，不说「都不是」：这道门槛分不开该留和该丢的
+                # 猜测（俗名指向正主的那类同样落在门槛下），断言「都不是」在那类上是假话。
                 _no_identity = isinstance(data, dict) and data.get("no_identity_match") is True
                 lines = [f"Found {len(chemicals)} result(s) for '{query}':\n"]
                 if _no_identity:
                     lines.append(
-                        f"⚠️ None of these is the substance you searched for: they are "
-                        f"name-similar guesses only, and none matched '{query}' as an "
-                        f"identity. Do not take a CAS number from this list. Search "
-                        f"again by CAS number or by the exact name on the supplier SDS.\n"
+                        f"⚠️ None of these could be confirmed as '{query}': they are "
+                        f"name-similar guesses, not an identification, and some may be "
+                        f"unrelated substances. Do not take a CAS number from this list "
+                        f"as the answer. Ask the user for the CAS number or the exact "
+                        f"name on their supplier SDS, and search again with that.\n"
                     )
                 struct_results = []
                 for c in shown:

@@ -13,15 +13,17 @@ GUESS_ROW = {
     "match_type": "vector", "identity_grade": False,
 }
 
-WARNING = "None of these is the substance you searched for"
+WARNING = "None of these could be confirmed as"
 
 
-def test_all_guesses_says_none_is_the_substance():
+def test_all_guesses_says_none_is_confirmed():
     txt, struct = _search({"chemicals": [GUESS_ROW], "unresolved": None,
                            "no_identity_match": True})
 
     assert WARNING in txt
     assert "Do not take a CAS number" in txt
+    # 门槛分不开「俗名指向正主」与「不相干」，所以不许断言「都不是」
+    assert "is the substance you searched for" not in txt
     # 警告在列表行之前，不是埋在尾部
     assert txt.index(WARNING) < txt.index("Some Unrelated Ester")
     assert struct["no_identity_match"] is True
