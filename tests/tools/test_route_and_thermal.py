@@ -211,6 +211,51 @@ def test_thermal_echoes_the_process_temperature_it_was_given(monkeypatch, values
         assert "MTT (C): 120" in text, text
 
 
+def _lead(text):
+    return text.splitlines()[1]
+
+
+def test_thermal_ungraded_lead_says_not_assessed_not_none(monkeypatch):
+    """Screened with no group found, no Stoessel class: the line right under the title must say
+    the process risk was not assessed and what it needs, never "none".
+
+    Mutation: restore the unconditional "none raised" line in `_format_thermal` -> fails.
+    """
+    payload = {"chemical": "gamma-butyrolactone", "screened": True,
+               "screening": {"a6_outcome": "no_listed_group", "groups": [], "not_a_safety_conclusion": True},
+               "process": {"values": {}, "missing": ["mtsr_c: needs process_temp_c plus adiabatic_rise_k",
+                                       "td24_c: needs td24_c, or q_ref_w_kg + t_ref_c (from DSC/ARC)"],
+                           "assumptions": [], "stoessel_class": None},
+               "red_flags": []}
+    lead = _lead(_thermal(monkeypatch, payload, chemical="gamma-butyrolactone").content[0].text)
+    assert lead.startswith("**Process thermal risk: not assessed.**"), lead
+    assert "(missing: MTSR (C), TD24 (C))." in lead, lead
+    assert "raised no flag" in lead and "not a safety conclusion" in lead, lead
+    assert not re.search(r"\bnone\b", lead, re.I), lead
+
+
+def test_thermal_graded_without_flags_keeps_none_line(monkeypatch):
+    """A Stoessel class was computed, so "none raised" is an answer about the inputs given.
+
+    Mutation: make `_no_flag_lead` ignore `stoessel_class` -> fails.
+    """
+    payload = {"chemical": "x", "screened": True, "screening": {},
+               "process": {"values": {"dsc_onset_c": {"value": 300, "source": "user"}}, "missing": [],
+                           "assumptions": [], "stoessel_class": 1},
+               "red_flags": []}
+    lead = _lead(_thermal(monkeypatch, payload, chemical="x").content[0].text)
+    assert lead == "**Red flags:** none raised from the inputs given (this is not a safety conclusion).", lead
+
+
+def test_thermal_ungraded_unscreened_lead_does_not_claim_a_screening(monkeypatch):
+    payload = {"chemical": "x", "screened": False, "screening": {},
+               "process": {"values": {}, "missing": [], "assumptions": [], "stoessel_class": None},
+               "red_flags": []}
+    lead = _lead(_thermal(monkeypatch, payload, chemical="x").content[0].text)
+    assert "not assessed" in lead and "Structural screening was not performed either." in lead, lead
+    assert "raised no flag" not in lead, lead
+
+
 def test_thermal_without_inputs_still_says_none_supplied(monkeypatch):
     payload = {"chemical": "x", "screened": False, "screening": {},
                "process": {"values": {}, "missing": ["td24_c"], "assumptions": [], "stoessel_class": None}}
