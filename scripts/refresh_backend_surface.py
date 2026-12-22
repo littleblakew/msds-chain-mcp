@@ -74,20 +74,37 @@ _INTERNAL_MARKERS = (
 # --------------------------------------------------------------------------
 
 def _fstring_path(node: ast.AST) -> str | None:
-    """`f"{API_URL}/api/v2/risk-warnings"` → `/api/v2/risk-warnings`。
+    """`f"{API_URL}/sessions/{sid}/upload"` → `/sessions/{}/upload`。
 
-    只认「插值 + 字面量后缀」这一种形状；认不出就返回 None，**不要在这里猜**
-    ——猜错会静默少算一个端点，而少算的方向是「守卫更松」。
+    只认「`{API_URL}` 开头、紧跟一段以 `/` 开头的字面量」这一种形状；认不出就返回 None，
+    **不要在这里猜** ——猜错会静默少算一个端点，而少算的方向是「守卫更松」。
+    路径里的插值记成 `{}`：参数名两边各起各的（MCP 写 `{sid}`、后端写 `{session_id}`），
+    比较时只比形状。
+    `f"{API_URL}{relative}"`（拼后端返回的相对 URL）因此不算：那条路由是后端选的，不是本仓。
     """
-    if not isinstance(node, ast.JoinedStr):
+    if not isinstance(node, ast.JoinedStr) or len(node.values) < 2:
         return None
-    tail = "".join(v.value for v in node.values if isinstance(v, ast.Constant)
-                   and isinstance(v.value, str))
-    return tail if tail.startswith(API_PREFIX) else None
+    head, first = node.values[0], node.values[1]
+    if not (isinstance(head, ast.FormattedValue) and isinstance(head.value, ast.Name)
+            and head.value.id == "API_URL"):
+        return None
+    if not (isinstance(first, ast.Constant) and str(first.value).startswith("/")):
+        return None
+    parts = []
+    for v in node.values[1:]:
+        if isinstance(v, ast.Constant) and isinstance(v.value, str):
+            parts.append(v.value)
+        else:
+            parts.append("{}")
+    return "".join(parts)
 
 
-def server_calls(src: str) -> dict[tuple[str, str], set[str]]:
-    """→ {(path, METHOD): {调用时送出的参数名}}。"""
+def backend_calls(src: str) -> dict[tuple[str, str], set[str]]:
+    """本仓打后端的**全部**调用点 → {(path, METHOD): {送出的参数名}}，含 `/api/v2` 之外的网页路由。
+
+    CI-1925：后端 CI 拉本仓（公开）后调这个函数，断言这些路由仍被后端提供、且登记在
+    后端的 `PINNED` 里 ⇒ 本仓新增一个调用点时，后端那边会自动发现，不靠人记得去登记。
+    """
     calls: dict[tuple[str, str], set[str]] = {}
     for node in ast.walk(ast.parse(src)):
         if not isinstance(node, ast.Call):
@@ -114,6 +131,11 @@ def server_calls(src: str) -> dict[tuple[str, str], set[str]]:
                 sent.add("*")
         calls.setdefault((path, fn.attr.upper()), set()).update(sent)
     return calls
+
+
+def server_calls(src: str) -> dict[tuple[str, str], set[str]]:
+    """`backend_calls` 里 `/api/v2` 的那部分 —— 只有它们有后端导出的参数契约。"""
+    return {k: v for k, v in backend_calls(src).items() if k[0].startswith(API_PREFIX)}
 
 
 # --------------------------------------------------------------------------

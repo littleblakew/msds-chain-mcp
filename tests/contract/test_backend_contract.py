@@ -9,6 +9,11 @@
 | A 契约 | 任何地方（纯离线） | `server.py` 的调用与 vendored 契约对不上 | 照跑 |
 | B 新鲜度 | 后端文件在手时 | 后端动了而我们没刷新 | **skip（在输出里显形）** |
 
+🔴 **本仓 CI 里 B 层恒 skip**（deploy.yml 只 checkout 本仓）。CI-1925 起兼容性在**后端 CI** 里核：
+后端拉本仓，用 `backend_calls()` 抽出全部调用点，对后端**当前**的 canonical 跑 A 层那三条，
+并要求 `/api/v2` 之外的网页路由都登记在后端的 `PINNED` 里。B 层的 sha 相等检查只在本机跑，
+因为后端任何 `/api/v2` 变化（包括本仓不调的端点）都会让它红，放进后端 CI 会挡住无关改动。
+
 🔴 **为什么不是「一个守卫全包」**：A 层只看得见**我们已经知道的那些端点**——那是
 「守卫只检查它自己登记过的成员」这个空跑形状。发现「后端新增了成员」结构上需要
 后端那份文件在手，而公开仓里没有它、**也不该有**。
@@ -48,7 +53,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
-from refresh_backend_surface import server_calls, server_source_text  # noqa: E402
+from refresh_backend_surface import backend_calls, server_calls, server_source_text  # noqa: E402
 
 VENDORED_PATH = REPO / "backend_surface.vendored.json"
 
@@ -80,6 +85,19 @@ def test_extraction_actually_found_something(calls):
     ——「零命中」与「全都对」在断言层面完全同形。
     """
     assert len(calls) >= 15, f"只从 server.py 抽到 {len(calls)} 个 /api/v2 调用点，抽取器多半坏了"
+
+
+def test_extraction_sees_web_routes_with_placeholders():
+    """阳性对照：`backend_calls` 也抽到 `/api/v2` 之外的网页路由，路径插值记成 `{}`。
+
+    后端 CI 靠它自动发现本仓新增的网页路由调用；抽少了，后端的 `PINNED` 核对就会空跑。
+    """
+    web = {k for k in backend_calls(server_source_text(REPO)) if not k[0].startswith("/api/v2")}
+    assert len(web) >= 8, f"只抽到 {len(web)} 个非 /api/v2 调用：{sorted(web)}"
+    assert ("/sessions/{}/upload", "POST") in web, sorted(web)
+    assert not any("//" in p for p, _ in web), f"插值被吞掉了：{sorted(web)}"
+    assert not any(p == "{}" or p.startswith("{}") for p, _ in web), (
+        "拼后端返回相对 URL 的 f\"{API_URL}{relative}\" 不该算本仓的调用")
 
 
 def test_every_called_endpoint_is_in_the_contract(calls, contract):

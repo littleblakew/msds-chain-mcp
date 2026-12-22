@@ -372,7 +372,28 @@
       },
       "method": "POST",
       "path": "/api/v2/online-search",
-      "query_params": {}
+      "query_params": {
+        "X-API-Key": {
+          "in": "header",
+          "required": false,
+          "type": null
+        },
+        "X-MCP-Call-Id": {
+          "in": "header",
+          "required": false,
+          "type": null
+        },
+        "X-Msds-Session-Id": {
+          "in": "header",
+          "required": false,
+          "type": null
+        },
+        "authorization": {
+          "in": "header",
+          "required": false,
+          "type": null
+        }
+      }
     },
     {
       "body_params": {
@@ -658,6 +679,7 @@
         },
         "format": {
           "enum": [
+            "docx",
             "json",
             "pdf"
           ],
@@ -665,7 +687,7 @@
           "type": "string"
         },
         "ingredients": {
-          "required": true,
+          "required": false,
           "type": "array"
         },
         "inhalation_form": {
@@ -679,6 +701,10 @@
         "ph": {
           "required": false,
           "type": "number"
+        },
+        "physical_properties": {
+          "required": false,
+          "type": "object"
         },
         "physical_state": {
           "required": false,
@@ -705,6 +731,18 @@
           "required": false,
           "type": "array"
         },
+        "source_msds_id": {
+          "required": false,
+          "type": "integer"
+        },
+        "source_session_id": {
+          "required": false,
+          "type": "string"
+        },
+        "structured": {
+          "required": false,
+          "type": "boolean"
+        },
         "supplier_address": {
           "required": false,
           "type": "string"
@@ -730,6 +768,11 @@
       "path": "/api/v2/sds-draft",
       "query_params": {
         "X-API-Key": {
+          "in": "header",
+          "required": false,
+          "type": null
+        },
+        "X-Bind-Token": {
           "in": "header",
           "required": false,
           "type": null
@@ -1191,9 +1234,9 @@
   ],
   "source": {
     "api_v2_endpoint_count": 28,
-    "api_v2_sha256": "8fe9f179d986675379062c8ddca42b41f4773d4c066c4cb56aed44e1f0073dec",
-    "backend_commit": "80deb88bb9b679f3a89e947820635c4df1b9a627",
+    "api_v2_sha256": "9c6c9ebe293f496486e92809b6e3345708aa32feb66a9c743f8785287d2e956b",
+    "backend_commit": "c0e69b1af4359507a79828e2bb1d0818b66ce1dc",
     "kept": 22,
-    "refreshed_at": "2026-12-03"
+    "refreshed_at": "2026-12-22"
   }
 }
