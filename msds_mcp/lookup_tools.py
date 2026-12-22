@@ -112,7 +112,19 @@ async def search_chemical_database(query: Annotated[str, Field(
                              and (c.get("record_kind") or "") != "substance_no_cas"]
                 shown = _mismatch[:2] + _ordinary[:5] + _no_cas[:3]
                 omitted = len(chemicals) - len(shown)
+                # CI-428：后端判出「列表非空、但没有一行够得上身份门槛」时置
+                # `no_identity_match`（只在 with_reason 信封里；老后端不给 ⇒ 照旧）。
+                # 不说出来的话，抬头「Found 40 result(s)」会被读成「找到了」，模型从
+                # 第一行取 CAS 回给用户。
+                _no_identity = isinstance(data, dict) and data.get("no_identity_match") is True
                 lines = [f"Found {len(chemicals)} result(s) for '{query}':\n"]
+                if _no_identity:
+                    lines.append(
+                        f"⚠️ None of these is the substance you searched for: they are "
+                        f"name-similar guesses only, and none matched '{query}' as an "
+                        f"identity. Do not take a CAS number from this list. Search "
+                        f"again by CAS number or by the exact name on the supplier SDS.\n"
+                    )
                 struct_results = []
                 for c in shown:
                     name = c.get("name") or c.get("chemical_name", "Unknown")
@@ -187,10 +199,11 @@ async def search_chemical_database(query: Annotated[str, Field(
                         # `kind == "substance"` 让它一直是 True —— 机器可读的那一面
                         # 在说「这条已纳入判定」，与文本面和 `is_identity_grade_candidate`
                         # 都相反。默认值那半照旧，不动其它行。
+                        # CI-428：后端逐行 `identity_grade=False` 的是向量/名字猜测，
+                        # 同样不进判定；字段缺省（老后端）时照旧。
                         "included_in_assessment": (
-                            False if _is_cas_mismatch(c) else c.get(
-                                "included_in_assessment", kind == "substance"
-                            )
+                            False if _is_cas_mismatch(c) or c.get("identity_grade") is False
+                            else c.get("included_in_assessment", kind == "substance")
                         ),
                         # CI-979：把后端的 `match_type` 原样带出来，让调用方不必从
                         # 文案里反推「这一行为什么长得不一样」。
@@ -218,6 +231,7 @@ async def search_chemical_database(query: Annotated[str, Field(
                     structured_content={
                         "query": query,
                         "result_count": len(chemicals),
+                        "no_identity_match": _no_identity,
                         "results": struct_results,
                         # CI-1725：手拼白名单 ⇒ 管制披露要显式带上（`with_reason` 信封才有）
                         **_precursor_disclosure_of([data]),
