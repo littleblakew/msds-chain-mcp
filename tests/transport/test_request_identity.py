@@ -1,5 +1,7 @@
 import asyncio
+import httpx
 import server
+from request_id import RequestIdMiddleware, request_id
 from request_identity import set_caller_credential, get_caller_credential, caller_headers
 
 
@@ -8,6 +10,27 @@ def test_contextvar_roundtrip():
         set_caller_credential("sk-msds-abc")
         assert get_caller_credential() == "sk-msds-abc"
         assert caller_headers()["X-API-Key"] == "sk-msds-abc"
+    asyncio.run(run())
+
+
+def test_http_request_id_reaches_backend_and_does_not_leak_to_stdio():
+    async def run():
+        async def app(scope, receive, send):
+            value = caller_headers()["X-Request-Id"]
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": value.encode()})
+
+        transport = httpx.ASGITransport(app=RequestIdMiddleware(app))
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.get("/mcp", headers={"X-Request-Id": "b" * 32})
+            assert response.text == response.headers["X-Request-Id"] == "b" * 32
+            duplicate = await client.get("/mcp", headers=[("X-Request-Id", "a" * 32),
+                                                          ("X-Request-Id", "b" * 32)])
+            assert duplicate.text == duplicate.headers["X-Request-Id"]
+            assert duplicate.text not in {"a" * 32, "b" * 32}
+        assert request_id.get() is None
+        assert "X-Request-Id" not in caller_headers()
+
     asyncio.run(run())
 
 

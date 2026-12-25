@@ -56,6 +56,7 @@ from server import mcp
 
 from identity_middleware import IdentityMiddleware
 from security_headers import SecurityHeadersMiddleware
+from request_id import RequestIdMiddleware, server_error
 import edge
 
 _HOSTED_INSTRUCTIONS = Path(__file__).with_name("hosted_instructions.txt")
@@ -121,6 +122,7 @@ _routes.extend(_streamable_app.router.routes)   # /mcp
 # Build the combined application.
 app = Starlette(
     routes=_routes,
+    exception_handlers={500: server_error},
     lifespan=_streamable_app.router.lifespan_context,
 )
 
@@ -146,8 +148,10 @@ app.add_middleware(
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Mcp-Session-Id"],
+    expose_headers=["Mcp-Session-Id", "X-Request-Id"],
 )
+
+app.add_middleware(RequestIdMiddleware)
 
 # Outermost, so every response (edge 401/413, CORS preflight, /health) carries the
 # baseline security headers. See security_headers.py for the framing policy.
