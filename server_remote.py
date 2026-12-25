@@ -151,10 +151,11 @@ app.add_middleware(
     expose_headers=["Mcp-Session-Id", "X-Request-Id"],
 )
 
+app.add_middleware(RequestIdMiddleware)
+
 # Outermost, so every response (edge 401/413, CORS preflight, /health) carries the
 # baseline security headers. See security_headers.py for the framing policy.
 app.add_middleware(SecurityHeadersMiddleware)
-app.add_middleware(RequestIdMiddleware)
 
 
 if __name__ == "__main__":
