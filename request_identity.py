@@ -6,6 +6,8 @@ it via caller_headers() instead of any global key.
 """
 from contextvars import ContextVar
 
+from request_id import request_id
+
 _caller_credential: ContextVar[str | None] = ContextVar("caller_credential", default=None)
 # One id per tool call, minted by the `_reported` wrapper in server.py. It goes to the backend
 # as `X-MCP-Call-Id` on every request the tool makes and into the call-log POST, so the
@@ -48,6 +50,8 @@ def get_mcp_call_id() -> str | None:
 def caller_headers() -> dict[str, str]:
     """Build backend request headers carrying the caller's identity."""
     h = {"Content-Type": "application/json"}
+    if value := request_id.get():
+        h["X-Request-Id"] = value
     call_id = _mcp_call_id.get()
     if call_id:
         h["X-MCP-Call-Id"] = call_id

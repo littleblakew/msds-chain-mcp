@@ -36,6 +36,7 @@ import time
 from collections import OrderedDict
 
 import httpx
+from request_id import request_id
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -86,6 +87,9 @@ def _hop_by_hop(headers: Headers) -> set[str]:
 
 def _http(**kw) -> httpx.AsyncClient:
     """Outbound client factory; one seam so tests replace the backend, not httpx."""
+    value = request_id.get()
+    if value:
+        kw["headers"] = {"X-Request-Id": value}
     return httpx.AsyncClient(**kw)
 
 
