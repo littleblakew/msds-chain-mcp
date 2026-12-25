@@ -80,6 +80,7 @@ class RequestIdMiddleware:
                 from opentelemetry.trace import StatusCode
 
                 span.set_attribute("request_id", candidate)
+                span.set_attribute("http.request.method", scope["method"])
                 span.set_attribute("http.response.status_code", status)
                 span.set_status(StatusCode.ERROR if status >= 500 else StatusCode.OK)
                 span.end()
