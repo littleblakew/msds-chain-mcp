@@ -355,6 +355,19 @@ def jsonrpc_succeeded(body: bytes, content_type: str) -> bool:
         return True
 
 
+def _subscription_acknowledged(body: bytearray) -> bool:
+    """A stream can start with HTTP 200 and still carry a JSON-RPC error."""
+    for line in body.splitlines():
+        if not line.startswith(b"data:"):
+            continue
+        try:
+            event = json.loads(line[5:])
+        except (ValueError, RecursionError):
+            return False
+        return isinstance(event, dict) and event.get("method") == "notifications/subscriptions/acknowledged"
+    return False
+
+
 # --------------------------------------------------------------------------- ASGI
 async def _read_body(receive: Receive, limit: int) -> bytes | None:
     """The whole request body, or None once it exceeds `limit` (we stop reading there)."""
@@ -489,7 +502,13 @@ class EdgeMiddleware:
                 captured.extend(msg.get("body", b"")[:_CAPTURE_LIMIT - len(captured)])
             await send(msg)
 
-        await self.app(scope, _replay(body, receive) if method == "POST" else receive, _send)
+        try:
+            await self.app(scope, _replay(body, receive) if method == "POST" else receive, _send)
+        finally:
+            if (status == 200 and ctype.split(";", 1)[0].strip().lower() == "text/event-stream"
+                    and isinstance(payload, dict) and payload.get("method") == "subscriptions/listen"
+                    and _subscription_acknowledged(captured)):
+                scope["mcp_request_kind"] = "subscription"
         # Record only after a forward that reached tool execution: a 5xx during a deploy,
         # or a 200 wrapping a JSON-RPC error, is not a first call.
         if method == "POST" and status and status < 300 and jsonrpc_succeeded(bytes(captured), ctype):
@@ -525,8 +544,8 @@ class EdgeMiddleware:
 
 
 def configure_logging() -> None:
-    """Route this module's INFO lines to stdout (Container Apps collects stdout). Under a
-    bare uvicorn the root logger has no handler, so INFO would otherwise vanish."""
+    """Keep hosted edge records on stdout even when the SDK configures root stderr."""
+    logger.propagate = False
     if any(getattr(h, "_edge_stdout", False) for h in logger.handlers):
         return
     h = logging.StreamHandler(sys.stdout)
