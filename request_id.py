@@ -74,12 +74,15 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_id)
         finally:
             elapsed = round((time.monotonic() - started) * 1000)
-            logger.info("HTTP_REQUEST request_id=%s status=%d elapsed_ms=%d", candidate, status, elapsed)
+            kind = scope.get("mcp_request_kind", "request")
+            logger.info("HTTP_REQUEST request_id=%s status=%d elapsed_ms=%d mcp_request_kind=%s",
+                        candidate, status, elapsed, kind)
             request_id.reset(token)
             if span:
                 from opentelemetry.trace import StatusCode
 
                 span.set_attribute("request_id", candidate)
+                span.set_attribute("mcp_request_kind", kind)
                 span.set_attribute("http.request.method", scope["method"])
                 span.set_attribute("http.response.status_code", status)
                 span.set_status(StatusCode.ERROR if status >= 500 else StatusCode.OK)

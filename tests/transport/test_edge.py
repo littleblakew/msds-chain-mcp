@@ -25,6 +25,7 @@ import httpx
 import pytest
 
 import edge
+import request_id
 
 KEY = "sk-msds-" + "k" * 32
 
@@ -307,6 +308,11 @@ def test_edge_is_off_by_default(monkeypatch):
 
 _PROBE = """
 import json, server_remote, edge
+from starlette.testclient import TestClient
+if edge.enabled():
+    edge.configure_logging()
+    response = TestClient(server_remote.app).get("/mcp", headers={"X-Request-Id": "a" * 32})
+    assert response.status_code == 401
 opts = server_remote.mcp._lowlevel_server.create_initialization_options()
 stack = [m.cls.__name__ for m in server_remote.app.user_middleware]
 print(json.dumps({"instructions": opts.instructions, "stack": stack}))
@@ -328,6 +334,11 @@ def _probe(edge_on: bool) -> dict:
     out = subprocess.run([sys.executable, "-c", _PROBE], cwd=root, env=env,
                          capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
+    if edge_on:
+        for event in ("HTTP_REQUEST", "mcp_client"):
+            assert out.stdout.count(event) == 1
+            assert event not in out.stderr
+        assert "request_id=" + "a" * 32 in out.stdout
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
@@ -337,6 +348,53 @@ def test_edge_mode_serves_hosted_instructions_and_gates():
     on, off = _probe(True), _probe(False)
     assert on["instructions"] == hosted and "EdgeMiddleware" in on["stack"]
     assert off["instructions"] != hosted and "EdgeMiddleware" not in off["stack"]
+
+
+_ACK = b'data: {"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged"}\r\n\r\n'
+
+
+@pytest.mark.parametrize("method,content_type,status,body,expected", [
+    ("subscriptions/listen", "text/event-stream; charset=utf-8", 200, _ACK, "subscription"),
+    ("tools/call", "text/event-stream", 200, _ACK, "request"),
+    ("subscriptions/listen", "application/json", 200, _ACK, "request"),
+    ("subscriptions/listen", "text/event-stream", 500, _ACK, "request"),
+    ("subscriptions/listen", "text/event-stream", 200, b'data: {"error":{}}\n\n', "request"),
+    ("subscriptions/listen", "text/event-stream", 200, b": ping\r\n\r\n", "request"),
+])
+def test_only_successful_subscription_streams_are_marked(
+    backend, monkeypatch, method, content_type, status, body, expected
+):
+    attributes = {}
+
+    class Span:
+        set_attribute = attributes.__setitem__
+
+        def set_status(self, status):
+            pass
+
+        def end(self):
+            pass
+
+    class Tracer:
+        def start_span(self, name, kind):
+            return Span()
+
+    monkeypatch.setattr(request_id, "_tracer", Tracer)
+
+    async def inner(scope, receive, send):
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(b"content-type", content_type.encode())]})
+        await send({"type": "http.response.body", "body": body[:12], "more_body": True})
+        await send({"type": "http.response.body", "body": body[12:]})
+
+    async def go():
+        app = request_id.RequestIdMiddleware(edge.EdgeMiddleware(inner))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url="https://mcp.test") as client:
+            await client.post("/mcp", headers={"X-API-Key": KEY}, content=_rpc(method))
+
+    _run(go())
+    assert attributes["mcp_request_kind"] == expected
 
 
 def test_oauth_passthrough_drops_caller_trust_headers(backend, monkeypatch):
