@@ -112,14 +112,19 @@ async def batch_safety_check(
         coverage = _risk_coverage(data, chemicals, dropped)
         # The backend screens the resolved names before applying the plan limit.
         # Keep its resolved rows separate from the public list of all submissions.
-        resolved = [row["name"] for row in data.get("chemicals") or []
-                    if isinstance(row, dict) and row.get("resolved") and row.get("name")]
+        rows = data.get("chemicals")
+        rows_known = isinstance(rows, list) and all(
+            isinstance(row, dict) and isinstance(row.get("resolved"), bool)
+            and isinstance(row.get("name"), str) and row["name"].strip() for row in rows
+        )
+        resolved = [row["name"] for row in rows if row["resolved"]] if rows_known else []
         scan_fields = {}
         if "precursor_disclosure" in data:
-            if "chemicals" not in data or (data.get("truncated") and not dropped):
+            screening = data["precursor_disclosure"]
+            if not isinstance(screening, list) or not rows_known or (data.get("truncated") and not dropped):
                 scan_fields["precursor_scan"] = None
                 sections.append("**Full precursor screening scope is unknown.**")
-                if resolved:
+                if resolved and isinstance(screening, list):
                     scan_fields["precursor_scan_known"] = resolved
                     sections.append(f"**Known screened inputs: {', '.join(resolved)}.**")
             else:
@@ -150,11 +155,13 @@ async def batch_safety_check(
         compat = data.get("compatibility", {})
         summary = compat.get("summary", {})
         expected_pairs = None
-        if "chemicals" in data and coverage["eligible"] is not None:
+        if rows_known:
             expected_pairs = len(resolved) * (len(resolved) - 1) // 2
             returned_pairs = len(compat.get("pairs", []))
             sections.append(f"**Pair results returned: {returned_pairs} of {expected_pairs} "
                             "possible pairs among the inputs selected for analysis.**")
+        else:
+            sections.append("**The expected pair count is unknown.**")
         if summary:
             sections.append(
                 f"Total pairs: {summary.get('total', 0)} | "

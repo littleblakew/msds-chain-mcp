@@ -160,6 +160,46 @@ def test_unknown_truncation_keeps_known_screened_names(monkeypatch):
     assert sc["precursor_scan_known"] == ["a", "b"]
     assert "Known screened inputs: a, b" in out
     assert "Full precursor screening scope is unknown" in out
+    assert "Pair results returned: 0 of 1" in out
+    assert sc["compatibility"]["expected_pairs"] == 1
+
+
+@pytest.mark.parametrize("screening", [None, {}])
+def test_invalid_screening_payload_does_not_confirm_coverage(monkeypatch, screening):
+    payload = {"chemicals": [{"name": "a", "resolved": True}, {"name": "b", "resolved": True}],
+               "precursor_disclosure": screening}
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=["a", "b"])
+    assert sc["precursor_scan"] is None
+    assert "Full precursor screening scope is unknown" in out
+    assert "Known screened inputs" not in out
+
+
+def test_legacy_rows_without_resolution_flags_do_not_imply_zero_pairs(monkeypatch):
+    payload = {"chemicals": [{"name": "a"}, {"name": "b"}],
+               "precursor_disclosure": [], "compatibility": {"pairs": [{"chem1": "a", "chem2": "b"}]}}
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=["a", "b"])
+    assert sc["precursor_scan"] is None
+    assert sc["compatibility"]["expected_pairs"] is None
+    assert "expected pair count is unknown" in out
+    assert "**a** + **b**" in out
+
+
+def test_missing_batch_rows_cannot_support_a_truncation_difference(monkeypatch):
+    payload = {
+        "truncated": True, "limit": 2, "precursor_disclosure": [],
+        "risk_warnings": [{"chemical": "a"}, {"chemical": "b"}],
+        "compatibility": {"pairs": [{"chem1": "a", "chem2": "b"}]},
+    }
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=["a", "b", "c"])
+    assert "unknown subset" in out
+    assert "0 of 3 inputs eligible" not in out
+    assert "**a** + **b**" in out
+    assert sc["not_analysed"] == []
+    assert sc["risk_coverage"]["eligible"] is None
+    assert sc["precursor_scan"] is None
 
 
 def test_batch_duplicate_names_share_one_coverage_entry(monkeypatch):

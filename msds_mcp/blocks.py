@@ -203,6 +203,9 @@ def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     backend = data.get("not_analysed")
     if isinstance(backend, list):
         return [n for n in backend if isinstance(n, str) and n.strip()]
+    if not isinstance(data.get("chemicals"), list):
+        # Without the backend rows a set difference would mark every input as dropped.
+        return []
     # 🔴 **按大小写敏感比**（review 抓到的）：后端 `name_to_cas[name]` 保留原样大小写，
     # 所以 `"Acetone"` 和 `"acetone"` 在它那边是**两个 key**。这边若折叠成小写，
     # 「留下 Acetone、丢掉 acetone」时那个被丢的会被当成已入账 ⇒ `truncated=true` 配
