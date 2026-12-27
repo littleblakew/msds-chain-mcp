@@ -150,6 +150,41 @@ def _no_hazard_basis_block(data: dict) -> list[str]:
     return lines
 
 
+def _risk_coverage(data: dict, submitted: list[str], dropped: list[str] = ()) -> dict:
+    """Track eligibility by submitted name. Warning labels can be translated or shared."""
+    excluded = set(data.get("unresolved") or []) | set(dropped)
+    for key in ("rejected_products", "no_hazard_basis"):
+        excluded.update(row.get("query") for row in data.get(key) or [] if isinstance(row, dict))
+    # The resolver skips blanks and keys resolved inputs by their stripped name.
+    names = list(dict.fromkeys(name.strip() for name in submitted if name.strip()))
+    if data.get("truncated") and not dropped:
+        # The backend reported truncation but did not identify the omitted inputs.
+        return {"eligible": None, "excluded": [name for name in names if name in excluded]}
+    eligible = [name for name in names if name not in excluded]
+    coverage = {
+        "eligible": eligible,
+        "excluded": [name for name in names if name in excluded],
+    }
+    # Lookup failures can yield empty warning and basis lists without an error flag.
+    if eligible and not (data.get("warnings") or data.get("risk_warnings")):
+        coverage["completion"] = "unconfirmed"
+    return coverage
+
+
+def _risk_scope_line(coverage: dict) -> str:
+    eligible = coverage["eligible"]
+    if eligible is None:
+        return "**Risk coverage is unknown. Refer to the individual results below.**"
+    if not eligible and not coverage["excluded"]:
+        return "**No chemical names were supplied for risk assessment.**"
+    if not eligible:
+        return f"**Risk assessment: 0 of {len(coverage['excluded'])} inputs eligible.**"
+    if coverage.get("completion") == "unconfirmed":
+        return (f"**No risk warnings found in the returned results for {', '.join(eligible)}. "
+                "Assessment completion is unconfirmed.**")
+    return f"**Risk results cover only: {', '.join(eligible)}.**"
+
+
 def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     """调用方提交了、但**没进分析**的那些名字（CI-570）。
 
@@ -168,15 +203,19 @@ def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     backend = data.get("not_analysed")
     if isinstance(backend, list):
         return [n for n in backend if isinstance(n, str) and n.strip()]
+    rows = data.get("chemicals")
+    if not isinstance(rows, list) or not all(
+        isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"].strip()
+        for row in rows
+    ):
+        # Without the backend rows a set difference would mark every input as dropped.
+        return []
     # 🔴 **按大小写敏感比**（review 抓到的）：后端 `name_to_cas[name]` 保留原样大小写，
     # 所以 `"Acetone"` 和 `"acetone"` 在它那边是**两个 key**。这边若折叠成小写，
     # 「留下 Acetone、丢掉 acetone」时那个被丢的会被当成已入账 ⇒ `truncated=true` 配
     # `not_analysed=[]`，正是本票要防的那句「我们什么都没丢」。后端已经 strip 过，
     # 所以这里只 strip、不 lower。
-    accounted = {
-        (e.get("name") or "").strip()
-        for e in (data.get("chemicals") or []) if isinstance(e, dict)
-    }
+    accounted = {row["name"].strip() for row in rows}
     out: list[str] = []
     seen: set[str] = set()
     for raw in submitted:
@@ -198,7 +237,7 @@ def _batch_limit(data: dict) -> int:
     return lim if isinstance(lim, int) and not isinstance(lim, bool) and lim >= 2 else _BATCH_LIMIT_FALLBACK
 
 
-def _batch_truncation_block(data: dict, submitted: list[str]) -> list[str]:
+def _batch_truncation_block(data: dict, dropped: list[str]) -> list[str]:
     """CI-570：提交了 13–20 个时，超出 12 的那些**既不在结果里、也没有任何提示**。
 
     与 CI-277 同一个形状：**没有结论被读成没有危害**。所以这段话要说清的不是「我们只算了
@@ -206,7 +245,6 @@ def _batch_truncation_block(data: dict, submitted: list[str]) -> list[str]:
     """
     if not data.get("truncated"):
         return []
-    dropped = _batch_not_analysed(data, submitted)
     lines = [
         f"🔴 **This request exceeded the batch size limit ({_batch_limit(data)} "
         f"chemicals), so not every submitted chemical was analysed.**",
@@ -224,8 +262,8 @@ def _batch_truncation_block(data: dict, submitted: list[str]) -> list[str]:
         lines.extend(f"- {name}" for name in dropped)
         if data.get("precursor_disclosure"):
             lines.append(
-                "(The regulated-precursor notice below is computed on everything you "
-                "submitted, so it may name these.)"
+                "(The precursor list screening covers resolved inputs before the batch limit, "
+                "so the notice may include these chemicals.)"
             )
         # 🔴 本工具拒收少于 2 个输入 ⇒ 丢掉恰好 1 个（13 送 12 算，最常见的一种）时，
         # 「拿这些再调一次」是一条**保证会被拒**的建议。
@@ -521,12 +559,8 @@ def _precursor_disclosure_block(data: dict) -> list[str]:
     backend-side (`statement`, 5 languages, single source in the i18n catalog);
     do NOT re-phrase it here or a second, unversioned copy starts drifting.
 
-    🔴 Batch truncation is why the header cannot promise "all of this was analysed":
-    the backend computes the disclosure BEFORE its size gate (deliberate — a dropped
-    chemical was still submitted and still audited). This tool's own limit matches
-    that gate today, but the two are separate values, so a disclosed chemical can
-    still be one that never entered the analysis if the gate is lowered. When
-    `truncated` is set we say so instead of implying coverage.
+    The same header serves direct tools and quick chat. A list hit establishes
+    membership only. The tool-specific results determine assessment coverage.
     """
     entries = data.get("precursor_disclosure") or []
     if not entries:
@@ -540,8 +574,8 @@ def _precursor_disclosure_block(data: dict) -> list[str]:
     # 限制条件本身现在还**另挂在每条判定行上**（`_precursor_pair_note`）——这块被整段
     # 丢掉时判定行仍带着它。
     lines = [
-        "**⚠️ Regulated-precursor notice — not a refusal: the requested analysis was "
-        "performed and is reported in full. These listings qualify it: a safety verdict "
+        "**⚠️ Regulated-precursor notice — not a refusal. The list screening is separate "
+        "from the safety checks. These listings qualify any safety verdict: it "
         "is not clearance to supply, sell or transfer the chemical.**",
     ]
 

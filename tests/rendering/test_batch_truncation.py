@@ -183,7 +183,7 @@ def test_the_claim_does_not_swallow_the_precursor_notice(monkeypatch):
     assert "nothing below says anything" not in out, (
         "作用域又写回「下面的一切」了：\n" + out)
     assert "compatibility and risk results below" in out, out
-    assert "computed on everything you submitted" in out, (
+    assert "before the batch limit" in out, (
         "有前体披露时必须说明它覆盖的是全部提交，否则与上面那句冲突：\n" + out)
 
 
@@ -210,7 +210,10 @@ def test_empty_difference_under_truncation_is_loud(monkeypatch):
     """差集为空 + `truncated` ⇒ 是我们这边算漏了，不是「什么都没丢」。含糊过去的话，
     `_batch_not_analysed` 那条跨仓前提失效时看起来一切正常。"""
     payload = _payload(chemicals=[{"name": n, "cas": "x", "resolved": True} for n in SUBMITTED])
-    out = _text(_run(payload, SUBMITTED, monkeypatch))
+    result = _run(payload, SUBMITTED, monkeypatch)
+    out = _text(result)
+    assert result.structured_content["risk_coverage"]["eligible"] is None
+    assert "Risk coverage is unknown" in out
     assert "defect on our side" in out, out
     assert "unknown subset" in out, out
 

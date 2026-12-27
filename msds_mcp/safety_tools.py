@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from msds_mcp.app import _CARD_LINK_ORIGIN, _UPGRADE_ORIGIN, _UPGRADE_URL, mcp
 from msds_mcp.blocks import (_identity_candidate_lines, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_facets, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
+from msds_mcp.blocks import _risk_coverage, _risk_scope_line
 from msds_mcp.calls import (CreditsExhausted, _expose, _graceful_timeout, _intent_params, _language_note_of, _log_intent, _precursor_disclosure_of, _quick_chat, _reported, _response_kind, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_compat, _direct_compliance, _direct_emergency, _direct_exposure, _direct_ppe, _direct_risk, _direct_storage, _direct_transport)
 from msds_mcp.disclosures import (_form_disclosure_lines, _insufficient_lines, _not_classified_sentence, _storage_item_lines, _storage_separation_lines)
@@ -170,6 +171,9 @@ async def get_chemical_risk_warnings(chemicals: ChemicalList, lang: Lang = None,
     try:
         data = await _direct_risk(chemicals, lang=lang, suppliers=suppliers)
         lines = [f"**Risk Warnings** ({len(chemicals)} chemicals)\n"]
+        coverage = _risk_coverage(data, chemicals)
+        if coverage["excluded"] or not coverage["eligible"] or coverage.get("completion"):
+            lines.append(_risk_scope_line(coverage))
 
         if data.get("unresolved"):
             lines.extend(_unresolved_block(data, trailing_newline=True))
@@ -205,12 +209,6 @@ async def get_chemical_risk_warnings(chemicals: ChemicalList, lang: Lang = None,
             if w.get("reference"):
                 lines.append(f"- **Reference:** {w['reference']}")
 
-        if not data.get("warnings") and not data.get("no_hazard_basis"):
-            # 🔴 CI-666：只有在**确实没有可说的**时候才说这句。有 `no_hazard_basis`
-            # 时上面已经逐条说清了「匹配到的记录没有危害数据」，再补一句
-            # "No risk warnings found" 会把它重新压回「查过了、没有」。
-            lines.append("No risk warnings found for the given chemicals.")
-
         # CI-89: append SDS document links
         if documents:
             lines.append(_format_sds_documents(documents))
@@ -218,6 +216,7 @@ async def get_chemical_risk_warnings(chemicals: ChemicalList, lang: Lang = None,
         structured = {
             **_expose(data),
             "chemicals": chemicals,
+            "risk_coverage": coverage,
             # 逐条也透传：此前手抄字段，把 `additional_hazards`（带 supplier + revision_date）丢了
             "warnings": [_expose(w) for w in data.get("warnings", [])],
             "documents": documents,

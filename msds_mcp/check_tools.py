@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 import ui_compat_card
 from msds_mcp.app import _CARD_LINK_ORIGIN, API_URL, LANG, mcp
 from msds_mcp.blocks import (_batch_not_analysed, _batch_pair_structured, _batch_truncation_block, _no_hazard_basis_block, _pair_sides, _physical_form_disclosures_block, _precursor_disclosure_block, _precursor_index, _precursor_pair_note, _query_form_disclosure_block, _rejected_products_block, _unresolved_block)
+from msds_mcp.blocks import _risk_coverage, _risk_scope_line
 from msds_mcp.calls import (ToolReason, _expose, _graceful_timeout, _intent_params, _log_intent, _precursor_disclosure_of, _reported, _strip_usage, _supplier_params, _with_usage)
 from msds_mcp.direct import (_direct_batch, _direct_sds_document, _direct_sds_draft, _direct_validate_sds)
 from msds_mcp.disclosures import _form_disclosure_lines
@@ -106,7 +107,31 @@ async def batch_safety_check(
         sections.append(f"**Chemicals ({len(chemicals)}):** {chem_list}\n")
         # 🔴 紧跟抬头：抬头刚说「Chemicals (N)」，截断这件事必须挨着它说，
         # 埋在报告中段等于没说。入口上限与后端同值时这块不会触发，留着防后端把上限调低。
-        sections.extend(_batch_truncation_block(data, chemicals))
+        dropped = _batch_not_analysed(data, chemicals)
+        sections.extend(_batch_truncation_block(data, dropped))
+        coverage = _risk_coverage(data, chemicals, dropped)
+        # The backend screens the resolved names before applying the plan limit.
+        # Keep its resolved rows separate from the public list of all submissions.
+        rows = data.get("chemicals")
+        rows_known = isinstance(rows, list) and all(
+            isinstance(row, dict) and isinstance(row.get("resolved"), bool)
+            and isinstance(row.get("name"), str) and row["name"].strip() for row in rows
+        )
+        resolved = [row["name"] for row in rows if row["resolved"]] if rows_known else []
+        scan_fields = {}
+        if "precursor_disclosure" in data:
+            screening = data["precursor_disclosure"]
+            if not isinstance(screening, list) or not rows_known or (data.get("truncated") and not dropped):
+                scan_fields["precursor_scan"] = None
+                sections.append("**Full precursor screening scope is unknown.**")
+                if resolved and isinstance(screening, list):
+                    scan_fields["precursor_scan_known"] = resolved
+                    sections.append(f"**Known screened inputs: {', '.join(resolved)}.**")
+            else:
+                scanned = resolved + dropped
+                scan_fields["precursor_scan"] = scanned
+                if scanned:
+                    sections.append(f"**Precursor list screening: {', '.join(scanned)}.**")
 
         if data.get("unresolved"):
             sections.extend(_unresolved_block(data, trailing_newline=True))
@@ -129,6 +154,14 @@ async def batch_safety_check(
         sections.append("## 1. Compatibility Matrix")
         compat = data.get("compatibility", {})
         summary = compat.get("summary", {})
+        expected_pairs = None
+        if rows_known:
+            expected_pairs = len(resolved) * (len(resolved) - 1) // 2
+            returned_pairs = len(compat.get("pairs", []))
+            sections.append(f"**Pair results returned: {returned_pairs} of {expected_pairs} "
+                            "possible pairs among the inputs selected for analysis.**")
+        else:
+            sections.append("**The expected pair count is unknown.**")
         if summary:
             sections.append(
                 f"Total pairs: {summary.get('total', 0)} | "
@@ -163,6 +196,7 @@ async def batch_safety_check(
 
         # Risk warnings
         sections.append("\n## 2. Risk Warnings")
+        sections.append(_risk_scope_line(coverage))
         for w in data.get("risk_warnings", []):
             # CI-89: label each warning by traceability
             traceability = w.get("traceability")
@@ -175,12 +209,6 @@ async def batch_safety_check(
                 f"- {w.get('description', 'N/A')}\n"
                 f"- Mitigation: {w.get('mitigation', 'N/A')}"
             )
-
-        if not data.get("risk_warnings"):
-            # 🔴 CI-666：同上——`no_hazard_basis` 已经逐条说明时别再盖一句
-            # "No risk data available."，那句读起来就是「查过了、没有」。
-            if not data.get("no_hazard_basis"):
-                sections.append("No risk data available.")
 
         # CI-89: append SDS document links
         if documents:
@@ -197,6 +225,7 @@ async def batch_safety_check(
             "chemicals": chemicals,
             "compatibility": {
                 "summary": compat.get("summary", {}),
+                "expected_pairs": expected_pairs,
                 # 透传：此前 11 个字段只透出 5 个，丢的是 cas_a/cas_b/citation/source/
                 # source_detail/verdict —— 全是可追溯性字段
                 # 🔴 CI-1099 review 抓到：文本面挂了、结构化面漏了。而下面 CI-570 那条
@@ -214,7 +243,9 @@ async def batch_safety_check(
             # 🔴 CI-570：上面那行 `"chemicals": chemicals` 回的是**调用方提交的全部**，
             # 而 pairs 只覆盖前 12 个 ⇒ 光改文本面的话，只拿 structuredContent 的客户端
             # （claude.ai 连接器）读到的仍是一份声称覆盖 20 个的报告。
-            "not_analysed": _batch_not_analysed(data, chemicals),
+            "not_analysed": dropped,
+            "risk_coverage": coverage,
+            **scan_fields,
         }
         # CI-1135：会话是**已经建好的**，所以这里陈述事实、不提要求。
         # 🔴 前两次失败都是因为这句话是「请你再调一个工具」——那一步会被 agent 省掉。
