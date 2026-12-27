@@ -203,7 +203,11 @@ def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     backend = data.get("not_analysed")
     if isinstance(backend, list):
         return [n for n in backend if isinstance(n, str) and n.strip()]
-    if not isinstance(data.get("chemicals"), list):
+    rows = data.get("chemicals")
+    if not isinstance(rows, list) or not all(
+        isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"].strip()
+        for row in rows
+    ):
         # Without the backend rows a set difference would mark every input as dropped.
         return []
     # 🔴 **按大小写敏感比**（review 抓到的）：后端 `name_to_cas[name]` 保留原样大小写，
@@ -211,10 +215,7 @@ def _batch_not_analysed(data: dict, submitted: list[str]) -> list[str]:
     # 「留下 Acetone、丢掉 acetone」时那个被丢的会被当成已入账 ⇒ `truncated=true` 配
     # `not_analysed=[]`，正是本票要防的那句「我们什么都没丢」。后端已经 strip 过，
     # 所以这里只 strip、不 lower。
-    accounted = {
-        (e.get("name") or "").strip()
-        for e in (data.get("chemicals") or []) if isinstance(e, dict)
-    }
+    accounted = {row["name"].strip() for row in rows}
     out: list[str] = []
     seen: set[str] = set()
     for raw in submitted:

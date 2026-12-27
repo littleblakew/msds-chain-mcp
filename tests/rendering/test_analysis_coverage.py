@@ -186,12 +186,15 @@ def test_legacy_rows_without_resolution_flags_do_not_imply_zero_pairs(monkeypatc
     assert "**a** + **b**" in out
 
 
-def test_missing_batch_rows_cannot_support_a_truncation_difference(monkeypatch):
+@pytest.mark.parametrize("rows", [None, [{"resolved": True}], ["legacy"]])
+def test_missing_batch_rows_cannot_support_a_truncation_difference(monkeypatch, rows):
     payload = {
         "truncated": True, "limit": 2, "precursor_disclosure": [],
         "risk_warnings": [{"chemical": "a"}, {"chemical": "b"}],
         "compatibility": {"pairs": [{"chem1": "a", "chem2": "b"}]},
     }
+    if rows is not None:
+        payload["chemicals"] = rows
     out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
                        chemicals=["a", "b", "c"])
     assert "unknown subset" in out
