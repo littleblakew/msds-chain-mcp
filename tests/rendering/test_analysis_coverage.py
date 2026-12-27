@@ -80,7 +80,7 @@ def test_empty_result_without_basis_disclosure_cannot_confirm_completion(monkeyp
 def test_completed_lookup_without_warning_reports_the_basis_gap(monkeypatch):
     # A completed lookup with no warning returns a gap for each resolved name.
     gap = [{"query": "known", "code": "hazard_basis_unavailable",
-            "cas": "0000-00-0", "reason_en": "No hazard basis available."}]
+            "cas": "67-64-1", "reason_en": "No hazard basis available."}]
     out, sc = risk(monkeypatch, ["known"], no_hazard_basis=gap)
     assert "No hazard basis available." in out
     assert "No risk warnings found" not in out
