@@ -114,9 +114,19 @@ async def batch_safety_check(
         # Keep its resolved rows separate from the public list of all submissions.
         resolved = [row["name"] for row in data.get("chemicals") or []
                     if isinstance(row, dict) and row.get("resolved") and row.get("name")]
-        scanned = resolved + dropped if coverage["eligible"] is not None else None
-        if "precursor_disclosure" in data and scanned:
-            sections.append(f"**Precursor list screening: {', '.join(scanned)}.**")
+        scan_fields = {}
+        if "precursor_disclosure" in data:
+            if "chemicals" not in data or (data.get("truncated") and not dropped):
+                scan_fields["precursor_scan"] = None
+                sections.append("**Full precursor screening scope is unknown.**")
+                if resolved:
+                    scan_fields["precursor_scan_known"] = resolved
+                    sections.append(f"**Known screened inputs: {', '.join(resolved)}.**")
+            else:
+                scanned = resolved + dropped
+                scan_fields["precursor_scan"] = scanned
+                if scanned:
+                    sections.append(f"**Precursor list screening: {', '.join(scanned)}.**")
 
         if data.get("unresolved"):
             sections.extend(_unresolved_block(data, trailing_newline=True))
@@ -228,7 +238,7 @@ async def batch_safety_check(
             # （claude.ai 连接器）读到的仍是一份声称覆盖 20 个的报告。
             "not_analysed": dropped,
             "risk_coverage": coverage,
-            **({"precursor_scan": scanned} if "precursor_disclosure" in data else {}),
+            **scan_fields,
         }
         # CI-1135：会话是**已经建好的**，所以这里陈述事实、不提要求。
         # 🔴 前两次失败都是因为这句话是「请你再调一个工具」——那一步会被 agent 省掉。

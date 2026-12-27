@@ -67,6 +67,16 @@ def test_only_rejected_products_are_ineligible(monkeypatch):
     assert sc["risk_coverage"]["eligible"] == []
 
 
+def test_risk_scope_counts_distinct_nonblank_names(monkeypatch):
+    out, sc = risk(monkeypatch, [" ", "missing", " missing "], unresolved=["missing"])
+    assert "0 of 1 inputs eligible" in out
+    assert sc["risk_coverage"] == {"eligible": [], "excluded": ["missing"]}
+    out, sc = risk(monkeypatch, ["known", " known ", "missing"], unresolved=["missing"],
+                   warnings=[{"chemical": "known"}])
+    assert sc["risk_coverage"]["eligible"] == ["known"]
+    assert "Risk results cover only: known, known" not in out
+
+
 def test_empty_result_without_basis_disclosure_cannot_confirm_completion(monkeypatch):
     out, sc = risk(monkeypatch, ["known"])
     assert "No risk warnings found in the returned results for known" in out
@@ -123,6 +133,46 @@ def test_batch_empty_results_do_not_imply_completed_checks(monkeypatch):
     assert sc["risk_coverage"]["completion"] == "unconfirmed"
     assert sc["compatibility"]["expected_pairs"] == 3
     assert sc["compatibility"]["pairs"] == []
+
+
+@pytest.mark.parametrize("dropped", [None, ["b"]])
+def test_missing_batch_rows_leave_scan_scope_unknown(monkeypatch, dropped):
+    payload = {"precursor_disclosure": [{"query_name": "a", "statement": "List condition."}]}
+    if dropped:
+        payload.update(truncated=True, not_analysed=dropped)
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=["a", "b"])
+    assert sc["precursor_scan"] is None
+    assert "Full precursor screening scope is unknown" in out
+    assert "List condition." in out
+
+
+def test_unknown_truncation_keeps_known_screened_names(monkeypatch):
+    payload = {
+        "chemicals": [{"name": "a", "resolved": True}, {"name": "b", "resolved": True}],
+        "truncated": True, "not_analysed": [],
+        "precursor_disclosure": [{"query_name": "a", "statement": "List condition."}],
+    }
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=["a", "b", "c"])
+    assert sc["risk_coverage"]["eligible"] is None
+    assert sc["precursor_scan"] is None
+    assert sc["precursor_scan_known"] == ["a", "b"]
+    assert "Known screened inputs: a, b" in out
+    assert "Full precursor screening scope is unknown" in out
+
+
+def test_batch_duplicate_names_share_one_coverage_entry(monkeypatch):
+    payload = {
+        "chemicals": [{"name": "a", "resolved": True}, {"name": "b", "resolved": True}],
+        "risk_warnings": [{"chemical": "a"}, {"chemical": "b"}],
+        "precursor_disclosure": [], "truncated": True, "not_analysed": ["c"],
+    }
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=["a", "b", "a", "c"])
+    assert sc["risk_coverage"]["eligible"] == ["a", "b"]
+    assert sc["precursor_scan"] == ["a", "b", "c"]
+    assert "Risk results cover only: a, b." in out
 
 
 @pytest.mark.parametrize("size,hit", [(12, 11), (6, 0), (3, 1), (3, None)])
