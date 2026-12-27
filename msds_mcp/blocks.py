@@ -159,10 +159,15 @@ def _risk_coverage(data: dict, submitted: list[str], dropped: list[str] = ()) ->
     if data.get("truncated") and not dropped:
         # The backend reported truncation but did not identify the omitted inputs.
         return {"eligible": None, "excluded": [name for name in names if name in excluded]}
-    return {
-        "eligible": [name for name in names if name and name not in excluded],
+    eligible = [name for name in names if name and name not in excluded]
+    coverage = {
+        "eligible": eligible,
         "excluded": [name for name in names if not name or name in excluded],
     }
+    # Lookup failures can yield empty warning and basis lists without an error flag.
+    if eligible and not (data.get("warnings") or data.get("risk_warnings")):
+        coverage["completion"] = "unconfirmed"
+    return coverage
 
 
 def _risk_scope_line(coverage: dict) -> str:
@@ -171,6 +176,9 @@ def _risk_scope_line(coverage: dict) -> str:
         return "**Risk coverage is unknown. Refer to the individual results below.**"
     if not eligible:
         return f"**Risk assessment: 0 of {len(coverage['excluded'])} inputs eligible.**"
+    if coverage.get("completion") == "unconfirmed":
+        return (f"**No risk warnings found in the returned results for {', '.join(eligible)}. "
+                "Assessment completion is unconfirmed.**")
     return f"**Risk results cover only: {', '.join(eligible)}.**"
 
 

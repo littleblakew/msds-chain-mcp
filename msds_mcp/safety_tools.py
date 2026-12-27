@@ -172,7 +172,7 @@ async def get_chemical_risk_warnings(chemicals: ChemicalList, lang: Lang = None,
         data = await _direct_risk(chemicals, lang=lang, suppliers=suppliers)
         lines = [f"**Risk Warnings** ({len(chemicals)} chemicals)\n"]
         coverage = _risk_coverage(data, chemicals)
-        if coverage["excluded"] or not coverage["eligible"]:
+        if coverage["excluded"] or not coverage["eligible"] or coverage.get("completion"):
             lines.append(_risk_scope_line(coverage))
 
         if data.get("unresolved"):
@@ -208,11 +208,6 @@ async def get_chemical_risk_warnings(chemicals: ChemicalList, lang: Lang = None,
             )
             if w.get("reference"):
                 lines.append(f"- **Reference:** {w['reference']}")
-
-        if coverage["eligible"] and not data.get("warnings") and not data.get("no_hazard_basis"):
-            # A failed lookup can also return an empty list without a no-basis entry.
-            lines.append("No risk warnings found in the returned results for "
-                         f"{', '.join(coverage['eligible'])}. Assessment completion is unconfirmed.")
 
         # CI-89: append SDS document links
         if documents:

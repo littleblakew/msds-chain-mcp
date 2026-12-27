@@ -112,11 +112,9 @@ async def batch_safety_check(
         coverage = _risk_coverage(data, chemicals, dropped)
         # The backend screens the resolved names before applying the plan limit.
         # Keep its resolved rows separate from the public list of all submissions.
-        scanned = [row["name"] for row in data.get("chemicals") or []
-                   if isinstance(row, dict) and row.get("resolved") and row.get("name")]
-        scanned.extend(dropped)
-        if coverage["eligible"] is None:
-            scanned = None
+        resolved = [row["name"] for row in data.get("chemicals") or []
+                    if isinstance(row, dict) and row.get("resolved") and row.get("name")]
+        scanned = resolved + dropped if coverage["eligible"] is not None else None
         if "precursor_disclosure" in data and scanned:
             sections.append(f"**Precursor list screening: {', '.join(scanned)}.**")
 
@@ -141,6 +139,12 @@ async def batch_safety_check(
         sections.append("## 1. Compatibility Matrix")
         compat = data.get("compatibility", {})
         summary = compat.get("summary", {})
+        expected_pairs = None
+        if "chemicals" in data and coverage["eligible"] is not None:
+            expected_pairs = len(resolved) * (len(resolved) - 1) // 2
+            returned_pairs = len(compat.get("pairs", []))
+            sections.append(f"**Pair results returned: {returned_pairs} of {expected_pairs} "
+                            "possible pairs among the inputs selected for analysis.**")
         if summary:
             sections.append(
                 f"Total pairs: {summary.get('total', 0)} | "
@@ -189,12 +193,6 @@ async def batch_safety_check(
                 f"- Mitigation: {w.get('mitigation', 'N/A')}"
             )
 
-        if coverage["eligible"] and not data.get("risk_warnings"):
-            # 🔴 CI-666：同上——`no_hazard_basis` 已经逐条说明时别再盖一句
-            # "No risk data available."，那句读起来就是「查过了、没有」。
-            if not data.get("no_hazard_basis"):
-                sections.append("No risk data available.")
-
         # CI-89: append SDS document links
         if documents:
             sections.append(_format_sds_documents(documents))
@@ -210,6 +208,7 @@ async def batch_safety_check(
             "chemicals": chemicals,
             "compatibility": {
                 "summary": compat.get("summary", {}),
+                "expected_pairs": expected_pairs,
                 # 透传：此前 11 个字段只透出 5 个，丢的是 cas_a/cas_b/citation/source/
                 # source_detail/verdict —— 全是可追溯性字段
                 # 🔴 CI-1099 review 抓到：文本面挂了、结构化面漏了。而下面 CI-570 那条

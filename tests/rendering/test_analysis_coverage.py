@@ -53,7 +53,8 @@ def test_mixed_risk_scope_excludes_products_and_missing_basis(monkeypatch):
 
 def test_empty_warning_list_is_scoped_to_remaining_inputs(monkeypatch):
     out, sc = risk(monkeypatch, ["known", "unknown"], unresolved=["unknown"])
-    assert "Risk results cover only: known" in out
+    assert "returned results for known." in out
+    assert "Assessment completion is unconfirmed" in out
     assert "No risk warnings found for the given chemicals" not in out
     assert sc["risk_coverage"]["eligible"] == ["known"]
     assert sc["warnings"] == []
@@ -66,11 +67,25 @@ def test_only_rejected_products_are_ineligible(monkeypatch):
     assert sc["risk_coverage"]["eligible"] == []
 
 
-def test_no_warnings_without_exclusions_is_distinct_from_zero_eligible(monkeypatch):
+def test_empty_result_without_basis_disclosure_cannot_confirm_completion(monkeypatch):
     out, sc = risk(monkeypatch, ["known"])
     assert "No risk warnings found in the returned results for known" in out
+    assert "Assessment completion is unconfirmed" in out
     assert "0 of" not in out
-    assert sc["risk_coverage"] == {"eligible": ["known"], "excluded": []}
+    assert sc["risk_coverage"] == {"eligible": ["known"], "excluded": [],
+                                    "completion": "unconfirmed"}
+    assert sc["warnings"] == []
+
+
+def test_completed_lookup_without_warning_reports_the_basis_gap(monkeypatch):
+    # A completed lookup with no warning returns a gap for each resolved name.
+    gap = [{"query": "known", "code": "hazard_basis_unavailable",
+            "cas": "0000-00-0", "reason_en": "No hazard basis available."}]
+    out, sc = risk(monkeypatch, ["known"], no_hazard_basis=gap)
+    assert "No hazard basis available." in out
+    assert "No risk warnings found" not in out
+    assert sc["no_hazard_basis"] == gap
+    assert sc["risk_coverage"] == {"eligible": [], "excluded": ["known"]}
     assert sc["warnings"] == []
 
 
@@ -91,6 +106,23 @@ def test_batch_excludes_unresolved_from_scan_and_missing_basis_from_risk(monkeyp
     assert "Risk results cover only: known" in out
     assert "**known** + **no-data**" in out
     assert "reported in full" not in out
+
+
+def test_batch_empty_results_do_not_imply_completed_checks(monkeypatch):
+    names = ["a", "b", "c"]
+    payload = {
+        "chemicals": [{"name": name, "resolved": True} for name in names],
+        "compatibility": {"summary": {"total": 0}, "pairs": []},
+        "risk_warnings": [], "no_hazard_basis": [], "precursor_disclosure": [],
+    }
+    out, sc = run_tool(monkeypatch, server.batch_safety_check, "_direct_batch", payload,
+                       chemicals=names)
+    assert "Pair results returned: 0 of 3" in out
+    assert "Risk results cover only" not in out
+    assert "Assessment completion is unconfirmed" in out
+    assert sc["risk_coverage"]["completion"] == "unconfirmed"
+    assert sc["compatibility"]["expected_pairs"] == 3
+    assert sc["compatibility"]["pairs"] == []
 
 
 @pytest.mark.parametrize("size,hit", [(12, 11), (6, 0), (3, 1), (3, None)])
@@ -117,6 +149,8 @@ def test_batch_scope_and_list_screening(monkeypatch, size, hit):
     assert sc["not_analysed"] == names[3:]
     assert "Risk results cover only: input-0, input-1, input-2" in out
     assert len(sc["compatibility"]["pairs"]) == 3
+    assert sc["compatibility"]["expected_pairs"] == 3
+    assert "Pair results returned: 3 of 3" in out
     assert all(f"**{a}** + **{b}**" in out for a, b in combinations(included, 2))
     if size > 3:
         assert f"These {size - 3} were NOT analysed" in out
