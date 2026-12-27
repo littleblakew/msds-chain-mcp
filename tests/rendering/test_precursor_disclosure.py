@@ -108,7 +108,8 @@ def test_disclosure_says_the_answer_still_stands():
     # 自己签发的丢弃授权），**但「不是拒答」这一半必须留着** —— 它才是本守卫钉的东西。
     # 别把断言改回具体那句话：钉的是性质，不是措辞。
     assert "not a refusal" in out, out
-    assert "reported in full" in out, out
+    assert "reported in full" not in out, out
+    assert "list screening" in out, out
     assert "informational only" not in out, out
     # 分析结果本身必须还在，而且是**真渲染出来的那一行**（不是一行 `**?** + **?**`）
     assert "**hydrochloric acid** + **acetone**" in out, out
